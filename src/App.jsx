@@ -510,8 +510,8 @@ function AboutScreen({ onBack, menuItems }) {
             firmly in your hands.
           </p>
           <p style={{ fontSize:15, color:"rgba(244,238,226,0.78)" }}>
-            Founded with a simple belief: childhood is short, and wonder is worth protecting. Mystical Messages
-            helps you be the architect of your child's most magical memories.
+            Founded by Melissa Hipp, a parent, with a simple belief: childhood is short, and wonder is worth protecting.
+            Mystical Messages helps you be the architect of your child's most magical memories.
           </p>
 
           <div style={{ background:T.warmWhite, border:`2px solid rgba(201,147,58,0.5)`, boxShadow:"0 8px 24px rgba(0,0,0,0.3)", borderRadius:16, padding:"24px 28px", marginTop:8 }}>

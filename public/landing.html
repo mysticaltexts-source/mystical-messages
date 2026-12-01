@@ -169,6 +169,25 @@
     .char-name { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 700; color: #2c1e0f; margin-bottom: 8px; }
     .char-flavor { font-family: 'Lora', serif; font-size: 13px; color: #6a5443; line-height: 1.55; }
 
+    /* ── Parent testimonial (D3.2 story proof) ── */
+    .parent-story { max-width: 720px; margin: 64px auto 0; }
+    .parent-story .how-label { text-align: center; }
+    .parent-story h2 { text-align: center; }
+    .parent-quote { background: #fff9f0; border: 1px solid rgba(197,138,43,0.16); border-left: 4px solid #c5852a; border-radius: 16px; padding: 24px 28px; margin: 0; }
+    .parent-quote p { font-family: 'Lora', serif; font-size: 16px; font-style: italic; color: #4a3728; line-height: 1.8; margin-bottom: 12px; }
+    .parent-quote footer { all: unset; display: block; font-family: 'Playfair Display', serif; font-size: 14px; font-weight: 700; color: #2c1e0f; }
+
+    /* ── Founder note (D3.3 founder-led trust) ── */
+    .founder { max-width: 720px; margin: 64px auto 0; }
+    .founder .how-label { text-align: center; }
+    .founder h2 { text-align: center; }
+    .founder-card { background: #fff9f0; border: 1px solid rgba(197,138,43,0.16); border-radius: 16px; padding: 26px 28px; }
+    .founder-photo { display: block; width: 112px; height: 112px; border-radius: 50%; object-fit: cover; margin: 0 auto 18px; border: 2px solid rgba(197,138,43,0.5); box-shadow: 0 6px 18px rgba(13,27,42,0.22); }
+    .founder-card p { font-family: 'Lora', serif; font-size: 15px; color: #4a3728; line-height: 1.8; margin-bottom: 14px; }
+    .founder-card p:last-child { margin-bottom: 0; }
+    .founder-card .founder-sign { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 700; color: #2c1e0f; }
+    .founder-card a { color: #c5852a; }
+
     footer { text-align: center; padding: 24px 16px; font-size: 13px; color: #9a8478; border-top: 1px solid rgba(197,138,43,0.15); margin-top: 40px; }
     footer a { color: #c5852a; margin: 0 10px; text-decoration: none; }
     footer a:hover { text-decoration: underline; }
@@ -249,7 +268,8 @@
           </div>
 
           <p class="cta-note"><strong>14 days free</strong> · No credit card needed · Cancel anytime</p>
-          <p class="cta-fine">then from $1.99/mo, or a single message for $0.99</p>
+          <p class="cta-fine">then from $1.99/mo, or a single message for $0.99. Payments are handled by Stripe. Cancel anytime and keep access until the end of the period you paid for. No refunds for partial billing periods.</p>
+          <p class="cta-fine cta-proof"><strong id="stat-parents">5</strong> parents signed up · <strong id="stat-messages">15+</strong> messages sent so far</p>
         </div>
       </div>
 
@@ -353,6 +373,36 @@
         </div>
       </div>
     </div>
+
+    <div class="parent-story">
+      <div class="how-label">From a parent</div>
+      <h2>What it looked like at one house</h2>
+      <blockquote class="parent-quote">
+        <p>
+          “Mystical Messages saved the weekend when my eldest lost a tooth while at Grandma’s.
+          A message sent to my phone and forwarded to Grandma put her mind at ease.”
+        </p>
+        <footer>Alexis, mom of 6 and 8 year olds</footer>
+      </blockquote>
+    </div>
+
+    <div class="founder">
+      <div class="how-label">Who's behind it</div>
+      <h2>Hi, I'm Melissa. I built this.</h2>
+      <div class="founder-card">
+        <img class="founder-photo" src="/founder.webp" alt="Melissa Hipp, founder of Mystical Texts LLC" width="360" height="360" loading="lazy"/>
+        <p>
+          My daughter lost her tooth on a Tuesday night. No cash. Not a single dollar bill in the house.
+          All I kept thinking was: I wish the Tooth Fairy could just send her a message. That one moment
+          planted a seed, and from it, Mystical Messages grew.
+        </p>
+        <p>
+          I'm a parent, and I run Mystical Texts LLC. Every message goes to your phone first, never to a child.
+          If something isn't working, write to me at <a href="mailto:hello@mysticaltexts.com">hello@mysticaltexts.com</a>.
+        </p>
+        <p class="founder-sign">Melissa Hipp, founder, Mystical Texts LLC</p>
+      </div>
+    </div>
   </main>
 
   <footer>
@@ -362,5 +412,24 @@
     <a href="/privacy">Privacy Policy</a>
     <a href="/sms-optin">SMS Consent &amp; Opt-In</a>
   </footer>
+  <script>
+    // Live counts from Supabase (get_public_stats). If the call fails, the numbers written in the HTML stay.
+    (function () {
+      var URL = "https://oedkofmpwmlpscsowqdo.supabase.co";
+      var KEY = "sb_publishable_3KMHwNtob-gPNfgaMVfiCQ_z3QkvgXK"; // publishable key, safe in the browser
+      fetch(URL + "/rest/v1/rpc/get_public_stats", {
+        method: "POST",
+        headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
+        body: "{}"
+      })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || typeof d.parents !== "number" || typeof d.messages_sent !== "number") return;
+          document.getElementById("stat-parents").textContent = d.parents.toLocaleString();
+          document.getElementById("stat-messages").textContent = d.messages_sent.toLocaleString();
+        })
+        .catch(function () {});
+    })();
+  </script>
 </body>
 </html>
