@@ -15,6 +15,10 @@
     header { background: #0d1b2a; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; }
     .logo { font-family: 'Cinzel Decorative', 'Playfair Display', serif; font-size: 16px; font-weight: 700; letter-spacing: 0.02em; color: #fdf8f0; text-decoration: none; white-space: nowrap; }
     .logo span { color: #e8c97a; }
+    .top-nav { display: flex; align-items: center; gap: 18px; }
+    .nav-link { font-size: 13px; color: rgba(255,255,255,0.8); text-decoration: none; }
+    .nav-link:hover { color: #e8c97a; }
+    .fine-link { color: #e8c97a; text-decoration: underline; }
     .sign-in-btn { background: #d89a34; color: #20140a; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600; padding: 8px 18px; border-radius: 8px; text-decoration: none; white-space: nowrap; }
 
     main { max-width: 1040px; margin: 0 auto; padding: 56px 24px 80px; }
@@ -214,7 +218,10 @@
   <script src="/christmas-banner.js"></script>  <!-- Christmas banner: delete this line to remove -->
   <header>
     <a href="/" class="logo">✦ <span>Mystical</span> Messages</a>
-    <a href="/login" class="sign-in-btn">Sign In</a>
+    <nav class="top-nav">
+      <a href="/pricing" class="nav-link">Pricing</a>
+      <a href="/login" class="sign-in-btn">Sign In</a>
+    </nav>
   </header>
 
   <section class="hero-section">
@@ -279,7 +286,7 @@
           </div>
 
           <p class="cta-note"><strong>14 days free</strong> · No credit card needed · Cancel anytime</p>
-          <p class="cta-fine">then from $1.99/mo, or a single message for $0.99. Payments are handled by Stripe. Cancel anytime and keep access until the end of the period you paid for. No refunds for partial billing periods.</p>
+          <p class="cta-fine">then from $1.99/mo, or a single message for $0.99. Payments are handled by Stripe. Cancel anytime and keep access until the end of the period you paid for. No refunds for partial billing periods. <a href="/pricing" class="fine-link">See all plans and prices</a>.</p>
         </div>
       </div>
 
@@ -417,6 +424,7 @@
 
   <footer>
     © 2026 Mystical Texts LLC &nbsp;·&nbsp;
+    <a href="/pricing">Pricing</a>
     <a href="/login">Sign In</a>
     <a href="/terms">Terms of Service</a>
     <a href="/privacy">Privacy Policy</a>

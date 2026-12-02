@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Pricing — Mystical Messages</title>
+  <meta name="description" content="Mystical Messages pricing: 14 days free with no credit card, then plans from $1.99 a month. Or send a single message for $0.99."/>
+  <script src="/mm-attribution.js" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Playfair+Display:wght@700&family=Lora&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #fdf8f0; color: #2c1e0f; font-family: 'DM Sans', sans-serif; }
+
+    header { background: #0d1b2a; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .logo { font-family: 'Cinzel Decorative', 'Playfair Display', serif; font-size: 16px; font-weight: 700; letter-spacing: 0.02em; color: #fdf8f0; text-decoration: none; white-space: nowrap; }
+    .logo span { color: #e8c97a; }
+    header nav { display: flex; align-items: center; gap: 18px; }
+    .nav-link { font-size: 13px; color: rgba(255,255,255,0.75); text-decoration: none; }
+    .nav-link.current { color: #e8c97a; font-weight: 600; }
+    .sign-in-btn { background: #d89a34; color: #20140a; font-size: 13px; font-weight: 600; padding: 8px 18px; border-radius: 8px; text-decoration: none; white-space: nowrap; }
+
+    main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 72px; }
+    .label { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #c5852a; margin-bottom: 12px; text-align: center; }
+    h1 { font-family: 'Playfair Display', serif; font-size: 34px; font-weight: 700; line-height: 1.2; text-align: center; margin-bottom: 14px; }
+    .lead { font-family: 'Lora', serif; font-size: 16px; line-height: 1.75; color: #4a3728; text-align: center; max-width: 620px; margin: 0 auto 40px; }
+    h2 { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #2c1e0f; margin-bottom: 16px; }
+
+    /* ── Plan cards ── */
+    .plans { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; align-items: stretch; }
+    .plan { background: #fff9f0; border: 1px solid rgba(197,138,43,0.2); border-radius: 16px; padding: 24px 20px; display: flex; flex-direction: column; position: relative; }
+    .plan.featured { border: 2px solid #c5852a; box-shadow: 0 10px 28px rgba(197,138,43,0.2); }
+    .plan-badge { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); background: #c5852a; color: #fff; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 12px; border-radius: 999px; white-space: nowrap; }
+    .plan-name { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+    .plan-for { font-family: 'Lora', serif; font-size: 13px; color: #6a5443; line-height: 1.55; margin-bottom: 14px; min-height: 60px; }
+    .price { font-family: 'Playfair Display', serif; font-size: 34px; font-weight: 700; color: #2c1e0f; line-height: 1; }
+    .price small { font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 400; color: #6a5443; }
+    .annual { font-size: 13px; color: #4a3728; margin: 8px 0 16px; line-height: 1.5; min-height: 40px; }
+    .annual strong { color: #2f7a57; }
+    .plan ul { list-style: none; margin-bottom: 20px; flex: 1; }
+    .plan li { font-family: 'Lora', serif; font-size: 13.5px; color: #4a3728; line-height: 1.5; padding: 5px 0 5px 22px; position: relative; }
+    .plan li::before { content: "✓"; position: absolute; left: 0; color: #c5852a; font-weight: 700; }
+    .btn { display: block; text-align: center; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 14px; border-radius: 10px; border: 1.5px solid #c5852a; color: #8a5a14; background: transparent; }
+    .btn.primary { background: linear-gradient(180deg, #e7b854 0%, #d3922f 100%); border-color: #d3922f; color: #20140a; }
+
+    .single { margin-top: 20px; background: #fff9f0; border: 1px dashed rgba(197,138,43,0.5); border-radius: 16px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+    .single h3 { font-family: 'Playfair Display', serif; font-size: 18px; margin-bottom: 4px; }
+    .single p { font-family: 'Lora', serif; font-size: 14px; color: #4a3728; line-height: 1.7; max-width: 560px; }
+    .single .btn { min-width: 200px; }
+
+    /* ── Comparison table ── */
+    .compare { margin-top: 56px; }
+    .table-wrap { overflow-x: auto; border-radius: 14px; border: 1px solid rgba(197,138,43,0.2); background: #fff9f0; }
+    table { width: 100%; border-collapse: collapse; min-width: 560px; }
+    th, td { padding: 12px 14px; text-align: center; font-size: 14px; border-bottom: 1px solid rgba(197,138,43,0.15); }
+    th:first-child, td:first-child { text-align: left; font-weight: 600; color: #2c1e0f; }
+    thead th { font-family: 'Playfair Display', serif; font-size: 16px; background: #f6ead3; }
+    thead th.featured { background: #ecd29a; }
+    td { font-family: 'Lora', serif; color: #4a3728; }
+    td.no { color: #9a8478; }
+    tr:last-child td { border-bottom: none; }
+
+    /* ── How billing works ── */
+    .billing { margin-top: 56px; }
+    .billing ul { list-style: none; display: grid; gap: 12px; }
+    .billing li { font-family: 'Lora', serif; font-size: 15px; color: #4a3728; line-height: 1.75; background: #fff9f0; border: 1px solid rgba(197,138,43,0.16); border-radius: 12px; padding: 14px 18px; }
+    .billing li strong { color: #2c1e0f; }
+
+    .final-cta { margin-top: 48px; text-align: center; }
+    .final-cta .btn { display: inline-block; padding: 14px 34px; font-size: 15px; }
+    .final-cta p { font-size: 13px; color: #6a5443; margin-top: 10px; }
+
+    footer { text-align: center; padding: 24px 16px; font-size: 13px; color: #9a8478; border-top: 1px solid rgba(197,138,43,0.15); margin-top: 24px; }
+    footer a { color: #c5852a; margin: 0 10px; text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 900px) { .plans { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) {
+      h1 { font-size: 28px; }
+      .plans { grid-template-columns: 1fr; gap: 22px; }
+      .plan-for, .annual { min-height: 0; }
+      .nav-link { display: none; }
+      .nav-link.current { display: inline; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo">✦ <span>Mystical</span> Messages</a>
+    <nav>
+      <a href="/pricing" class="nav-link current">Pricing</a>
+      <a href="/login" class="sign-in-btn">Sign In</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="label">Pricing</div>
+    <h1>Start free. Pay only if you keep going.</h1>
+    <p class="lead">
+      Your first 14 days are free, with no credit card. After that, plans start at $1.99 a month, less than a greeting card.
+      Not ready for a plan? You can send one message for $0.99.
+    </p>
+
+    <div class="plans">
+      <div class="plan">
+        <div class="plan-name">Free trial</div>
+        <p class="plan-for">Try everything first. Nothing to enter but your email.</p>
+        <div class="price">$0 <small>for 14 days</small></div>
+        <p class="annual">No credit card needed.</p>
+        <ul>
+          <li>Everything in Standard for 14 days</li>
+          <li>Your account and message history stay if you stop</li>
+        </ul>
+        <a href="/login?signup=1" class="btn">Start 14 days free</a>
+      </div>
+
+      <div class="plan">
+        <div class="plan-name">Basic</div>
+        <p class="plan-for">Santa and the Tooth Fairy, for one child.</p>
+        <div class="price">$1.99 <small>/ month</small></div>
+        <p class="annual">or $19.99 a year<br/><strong>Save 16%</strong></p>
+        <ul>
+          <li>Santa &amp; Tooth Fairy</li>
+          <li>15 templates</li>
+          <li>Basic scheduling</li>
+          <li>1 child profile</li>
+        </ul>
+        <a href="/login?signup=1" class="btn">Start with Basic</a>
+      </div>
+
+      <div class="plan featured">
+        <div class="plan-badge">Best value</div>
+        <div class="plan-name">Standard</div>
+        <p class="plan-for">All three characters, more than one child, and the Oh-Crap!! Button for last-minute saves.</p>
+        <div class="price">$4.99 <small>/ month</small></div>
+        <p class="annual">or $44.99 a year<br/><strong>Save 25%</strong></p>
+        <ul>
+          <li>Santa, Tooth Fairy &amp; Easter Bunny</li>
+          <li>30+ templates</li>
+          <li>Oh-Crap!! Buttons</li>
+          <li>Message history</li>
+          <li>Multiple children</li>
+          <li>Advanced scheduling</li>
+        </ul>
+        <a href="/login?signup=1" class="btn primary">Start with Standard</a>
+      </div>
+
+      <div class="plan">
+        <div class="plan-name">Premium</div>
+        <p class="plan-for">Everything in Standard, plus your own characters and scripts.</p>
+        <div class="price">$9.99 <small>/ month</small></div>
+        <p class="annual">or $74.99 a year<br/><strong>Save 37%</strong></p>
+        <ul>
+          <li>Everything in Standard</li>
+          <li>Build your own custom character</li>
+          <li>Unlimited saved message scripts</li>
+          <li>Priority support</li>
+        </ul>
+        <a href="/login?signup=1" class="btn">Start with Premium</a>
+      </div>
+    </div>
+
+    <div class="single">
+      <div>
+        <h3>Just one message? $0.99, no subscription.</h3>
+        <p>Pick any character, use a template or write your own, and send one message. No plan and nothing to cancel.</p>
+      </div>
+      <a href="/login?signup=1" class="btn">Create an account to send one</a>
+    </div>
+
+    <section class="compare">
+      <h2>Compare plans</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th></th><th>Basic</th><th class="featured">Standard</th><th>Premium</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Price per month</td><td>$1.99</td><td>$4.99</td><td>$9.99</td></tr>
+            <tr><td>Price per year</td><td>$19.99 (save 16%)</td><td>$44.99 (save 25%)</td><td>$74.99 (save 37%)</td></tr>
+            <tr><td>Characters</td><td>Santa &amp; Tooth Fairy</td><td>Santa, Tooth Fairy &amp; Easter Bunny</td><td>All three, plus your own</td></tr>
+            <tr><td>Templates</td><td>15</td><td>30+</td><td>30+</td></tr>
+            <tr><td>Scheduling</td><td>Basic</td><td>Advanced</td><td>Advanced</td></tr>
+            <tr><td>Child profiles</td><td>1</td><td>Multiple</td><td>Multiple</td></tr>
+            <tr><td>Oh-Crap!! Buttons</td><td class="no">Not included</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Message history</td><td class="no">Not included</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Build your own character</td><td class="no">Not included</td><td class="no">Not included</td><td>✓</td></tr>
+            <tr><td>Unlimited saved message scripts</td><td class="no">Not included</td><td class="no">Not included</td><td>✓</td></tr>
+            <tr><td>Priority support</td><td class="no">Not included</td><td class="no">Not included</td><td>✓</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="billing">
+      <h2>How billing works</h2>
+      <ul>
+        <li><strong>The 14 days are free.</strong> No credit card needed. When they end, your account, message history and child profiles stay. You pick a plan when you want to keep sending.</li>
+        <li><strong>Cancel anytime.</strong> You keep access until the end of the period you paid for.</li>
+        <li><strong>No refunds for partial billing periods.</strong> This is also in our <a href="/terms" style="color:#c5852a">Terms of Service</a>.</li>
+        <li><strong>Payments are handled by Stripe.</strong> We never see your card number.</li>
+        <li><strong>Messages go to your phone first, never to a child.</strong> You decide what your child sees, and when.</li>
+      </ul>
+    </section>
+
+    <div class="final-cta">
+      <a href="/login?signup=1" class="btn primary">✨ Start the Magic</a>
+      <p>14 days free · No credit card needed · Cancel anytime</p>
+    </div>
+  </main>
+
+  <footer>
+    © 2026 Mystical Texts LLC &nbsp;·&nbsp;
+    <a href="/">Home</a>
+    <a href="/pricing">Pricing</a>
+    <a href="/login">Sign In</a>
+    <a href="/terms">Terms of Service</a>
+    <a href="/privacy">Privacy Policy</a>
+    <a href="/sms-optin">SMS Consent &amp; Opt-In</a>
+  </footer>
+</body>
+</html>
