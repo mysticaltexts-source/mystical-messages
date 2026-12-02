@@ -43,6 +43,8 @@
     .btn { display: block; text-align: center; text-decoration: none; font-size: 14px; font-weight: 600; padding: 12px 14px; border-radius: 10px; border: 1.5px solid #c5852a; color: #8a5a14; background: transparent; }
     .btn.primary { background: linear-gradient(180deg, #e7b854 0%, #d3922f 100%); border-color: #d3922f; color: #20140a; }
 
+    .why-cheap { margin-top: 22px; text-align: center; font-family: 'Lora', serif; font-size: 15px; line-height: 1.75; color: #4a3728; max-width: 640px; margin-left: auto; margin-right: auto; }
+    .why-cheap strong { color: #2c1e0f; }
     .single { margin-top: 20px; background: #fff9f0; border: 1px dashed rgba(197,138,43,0.5); border-radius: 16px; padding: 20px 24px; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
     .single h3 { font-family: 'Playfair Display', serif; font-size: 18px; margin-bottom: 4px; }
     .single p { font-family: 'Lora', serif; font-size: 14px; color: #4a3728; line-height: 1.7; max-width: 560px; }
@@ -124,14 +126,15 @@
 
       <div class="plan">
         <div class="plan-name">Basic</div>
-        <p class="plan-for">Santa and the Tooth Fairy, for one child.</p>
+        <p class="plan-for">Santa and the Tooth Fairy, the classics.</p>
         <div class="price">$1.99 <small>/ month</small></div>
         <p class="annual">or $19.99 a year<br/><strong>Save 16%</strong></p>
         <ul>
           <li>Santa &amp; Tooth Fairy</li>
-          <li>15 templates</li>
-          <li>Basic scheduling</li>
-          <li>1 child profile</li>
+          <li>Schedule messages ahead</li>
+          <li>Oh-Crap!! Buttons for instant magic</li>
+          <li>Message history</li>
+          <li>Child profiles</li>
         </ul>
         <a href="/login?signup=1" class="btn">Start with Basic</a>
       </div>
@@ -139,39 +142,41 @@
       <div class="plan featured">
         <div class="plan-badge">Best value</div>
         <div class="plan-name">Standard</div>
-        <p class="plan-for">All three characters, more than one child, and the Oh-Crap!! Button for last-minute saves.</p>
+        <p class="plan-for">Everything in Basic, plus the Easter Bunny.</p>
         <div class="price">$4.99 <small>/ month</small></div>
         <p class="annual">or $44.99 a year<br/><strong>Save 25%</strong></p>
         <ul>
           <li>Santa, Tooth Fairy &amp; Easter Bunny</li>
-          <li>30+ templates</li>
-          <li>Oh-Crap!! Buttons</li>
+          <li>Schedule messages ahead</li>
+          <li>Oh-Crap!! Buttons for instant magic</li>
           <li>Message history</li>
-          <li>Multiple children</li>
-          <li>Advanced scheduling</li>
+          <li>Child profiles</li>
         </ul>
         <a href="/login?signup=1" class="btn primary">Start with Standard</a>
       </div>
 
       <div class="plan">
         <div class="plan-name">Premium</div>
-        <p class="plan-for">Everything in Standard, plus your own characters and scripts.</p>
+        <p class="plan-for">Everything in Standard, plus one more character and priority support.</p>
         <div class="price">$9.99 <small>/ month</small></div>
         <p class="annual">or $74.99 a year<br/><strong>Save 37%</strong></p>
         <ul>
           <li>Everything in Standard</li>
-          <li>Build your own custom character</li>
-          <li>Unlimited saved message scripts</li>
+          <li>The Mystical Messages Network character</li>
           <li>Priority support</li>
         </ul>
         <a href="/login?signup=1" class="btn">Start with Premium</a>
       </div>
     </div>
 
+    <div class="why-cheap">
+      <strong>Why is Basic only $1.99?</strong> That's about the price of a soda. Even when money is tight, a parent can spare $2 to have the big guy in their back pocket.
+    </div>
+
     <div class="single">
       <div>
         <h3>Just one message? $0.99, no subscription.</h3>
-        <p>Pick any character, use a template or write your own, and send one message. No plan and nothing to cancel.</p>
+        <p>Send one message. No plan and nothing to cancel.</p>
       </div>
       <a href="/login?signup=1" class="btn">Create an account to send one</a>
     </div>
@@ -186,14 +191,11 @@
           <tbody>
             <tr><td>Price per month</td><td>$1.99</td><td>$4.99</td><td>$9.99</td></tr>
             <tr><td>Price per year</td><td>$19.99 (save 16%)</td><td>$44.99 (save 25%)</td><td>$74.99 (save 37%)</td></tr>
-            <tr><td>Characters</td><td>Santa &amp; Tooth Fairy</td><td>Santa, Tooth Fairy &amp; Easter Bunny</td><td>All three, plus your own</td></tr>
-            <tr><td>Templates</td><td>15</td><td>30+</td><td>30+</td></tr>
-            <tr><td>Scheduling</td><td>Basic</td><td>Advanced</td><td>Advanced</td></tr>
-            <tr><td>Child profiles</td><td>1</td><td>Multiple</td><td>Multiple</td></tr>
-            <tr><td>Oh-Crap!! Buttons</td><td class="no">Not included</td><td>✓</td><td>✓</td></tr>
-            <tr><td>Message history</td><td class="no">Not included</td><td>✓</td><td>✓</td></tr>
-            <tr><td>Build your own character</td><td class="no">Not included</td><td class="no">Not included</td><td>✓</td></tr>
-            <tr><td>Unlimited saved message scripts</td><td class="no">Not included</td><td class="no">Not included</td><td>✓</td></tr>
+            <tr><td>Characters</td><td>Santa &amp; Tooth Fairy</td><td>Santa, Tooth Fairy &amp; Easter Bunny</td><td>All three, plus the Mystical Messages Network</td></tr>
+            <tr><td>Schedule messages ahead</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Oh-Crap!! Buttons</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Message history</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Child profiles</td><td>✓</td><td>✓</td><td>✓</td></tr>
             <tr><td>Priority support</td><td class="no">Not included</td><td class="no">Not included</td><td>✓</td></tr>
           </tbody>
         </table>
