@@ -1,9 +1,9 @@
 -- ============================================================
 --  PUBLIC STATS — two numbers for the landing page
 -- ============================================================
--- NOT YET APPLIED. Run by hand in Supabase -> SQL Editor on the live
--- project (oedkofmpwmlpscsowqdo) once you've decided what should count
--- (see the note on test accounts below).
+-- ALREADY APPLIED to the live project (oedkofmpwmlpscsowqdo) on 2026-12-01
+-- via the Supabase connector. This file keeps the repo in step with the
+-- database. Safe to re-run.
 --
 -- What it does: lets the public landing page (public/landing.html) ask for
 -- two totals — registered parents and sent messages — without opening up
