@@ -8,7 +8,14 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
+// The three built-in characters a $0.99 single message can use.
+const BIG_THREE = ["santa", "tooth_fairy", "easter_bunny"];
+
 serve(async (req) => {
+  // Set when a single-message credit was used for this request, so we can give it
+  // back if the text does not go out.
+  let usedCreditFor: string | null = null;
+  let supabaseRef: any = null;
 
   // ── CORS headers so your React app can call this function ──
   const headers = {
@@ -37,6 +44,7 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL"),
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
     );
+    supabaseRef = supabase;
 
     // ── 3. Verify the parent's identity ──
     const token = authHeader.replace("Bearer ", "");
@@ -87,7 +95,7 @@ serve(async (req) => {
     // ── 6. Load the character (we need their Twilio sender number) ──
     const { data: character, error: charError } = await supabase
       .from("characters")
-      .select("name, emoji, twilio_number, required_plan")
+      .select("name, emoji, slug, twilio_number, required_plan")
       .eq("id", character_id)
       .single();
 
@@ -110,18 +118,29 @@ serve(async (req) => {
       : trialActive ? (profile.trial_plan || "standard")
       : "free";
 
-    // Expired trial (or never started) → no sending, even for a scheduled job.
+    // No plan and no active trial: the only way to send is a $0.99 single-message
+    // credit, good for ONE message from any one of the three built-in characters.
     if (effectivePlan === "free") {
-      return new Response(
-        JSON.stringify({ error: "Your free trial has ended. Choose a plan to keep sending magic." }),
-        { status: 403, headers }
-      );
+      if (!BIG_THREE.includes(character.slug)) {
+        return new Response(
+          JSON.stringify({ error: "A single message can be sent from Santa, the Tooth Fairy or the Easter Bunny. Choose a plan to use other characters." }),
+          { status: 403, headers }
+        );
+      }
+      const { data: gotCredit } = await supabase.rpc("use_single_message_credit", { p_user: user.id });
+      if (!gotCredit) {
+        return new Response(
+          JSON.stringify({ error: "Your free trial has ended. Choose a plan to keep sending magic." }),
+          { status: 403, headers }
+        );
+      }
+      usedCreditFor = user.id;
     }
 
     const parentRank = planRank[effectivePlan] ?? 0;
     const requiredRank = planRank[character.required_plan] ?? 0;
 
-    if (parentRank < requiredRank) {
+    if (!usedCreditFor && parentRank < requiredRank) {
       return new Response(
         JSON.stringify({ error: "Your current plan does not include this character. Please upgrade." }),
         { status: 403, headers }
@@ -151,6 +170,11 @@ serve(async (req) => {
     const twilioData = await twilioResponse.json();
 
     if (!twilioResponse.ok) {
+      // The text did not go out, so give the single-message credit back.
+      if (usedCreditFor) {
+        await supabase.rpc("refund_single_message_credit", { p_user: usedCreditFor });
+        usedCreditFor = null;
+      }
       // Log the failure in the messages table
       await supabase.from("messages").insert({
         parent_id:    user.id,
@@ -191,6 +215,10 @@ serve(async (req) => {
     );
 
   } catch (error) {
+    // Something broke before the text was confirmed sent: give the credit back.
+    if (usedCreditFor && supabaseRef) {
+      try { await supabaseRef.rpc("refund_single_message_credit", { p_user: usedCreditFor }); } catch (_) { /* nothing more to do */ }
+    }
     return new Response(
       JSON.stringify({ error: error.message }),
       { status: 500, headers }

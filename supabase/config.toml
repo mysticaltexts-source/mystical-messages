@@ -1,0 +1,9 @@
+# Settings the Supabase CLI reads when deploying edge functions (the GitHub
+# "Deploy Supabase Edge Functions" workflow uses it).
+project_id = "mystical-messages"
+
+# Stripe calls this URL directly and cannot send a Supabase login token, so the
+# function must NOT require one. It protects itself: it rejects any request whose
+# Stripe signature (STRIPE_WEBHOOK_SECRET) does not check out.
+[functions.stripe-webhook]
+verify_jwt = false

@@ -91,17 +91,34 @@ serve(async (req) => {
           break;
         }
 
-        const { error } = await supabase
-          .from("profiles")
-          .update({
-            plan: planName,
-            stripe_customer_id: session.customer ?? null,
-            stripe_subscription_id: session.subscription ?? null,
-          })
-          .eq("id", userId);
+        if (planName === "trial") {
+          // The $0.99 single message. It is a one-time payment, not a plan, so it
+          // adds ONE message credit and leaves the plan alone. The Stripe session id
+          // makes a retried webhook harmless (the credit is only added once).
+          if (session.payment_status === "paid") {
+            const { data: added, error: creditError } = await supabase.rpc(
+              "add_single_message_credit",
+              { p_user: userId, p_session: session.id },
+            );
+            if (creditError) console.error("add credit error:", creditError.message);
+            else console.log(added ? `Single message credit added for user ${userId}` : `Credit already counted for session ${session.id}`);
+          }
+          if (session.customer) {
+            await supabase.from("profiles").update({ stripe_customer_id: session.customer }).eq("id", userId);
+          }
+        } else {
+          const { error } = await supabase
+            .from("profiles")
+            .update({
+              plan: planName,
+              stripe_customer_id: session.customer ?? null,
+              stripe_subscription_id: session.subscription ?? null,
+            })
+            .eq("id", userId);
 
-        if (error) console.error("profiles update error:", error.message);
-        else console.log(`Plan set to "${planName}" for user ${userId}`);
+          if (error) console.error("profiles update error:", error.message);
+          else console.log(`Plan set to "${planName}" for user ${userId}`);
+        }
 
         // Qualify any pending referral for this user on first payment.
         // .eq("status", "pending") makes this idempotent on webhook retries.

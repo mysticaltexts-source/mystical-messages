@@ -68,6 +68,8 @@ const STRIPE_PRICES = {
 
 /* ─── PLAN RANK ─── */
 const PLAN_RANK = { free: 0, trial: 1, basic: 2, standard: 3, premium: 4 };
+// A $0.99 single message works with any one of these three built-in characters.
+const BIG_THREE = ["santa", "tooth_fairy", "easter_bunny"];
 
 /* ─── EFFECTIVE PLAN (trial-aware) ───
    A trial (the public 14-day one or a redeemed invite code) is stored on the
@@ -1033,7 +1035,7 @@ function OhCrapConfirmOverlay({ btn, childName, sending, onSend, onCreateOwn, on
   );
 }
 
-function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoToSchedule, onGoToProfiles, onGoToAbout, onGoToTerms, onGoToPrivacy, onGoToAccount, onLogout }) {
+function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoToSchedule, onGoToProfiles, onGoToAbout, onGoToTerms, onGoToPrivacy, onGoToAccount, onLogout, onProfileUpdated }) {
   const [characters, setCharacters] = useState([]);
   const [children, setChildren]     = useState([]);
   const [recentMessages, setRecentMessages] = useState([]);
@@ -1053,7 +1055,8 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const [menuOpen, setMenuOpen] = useState(false);
 
   const plan = getEffectivePlan(profile);   // trial-aware: active trial counts as its plan level
-  const canSend = plan !== "free";          // false once a trial expires (or never existed)
+  const credits = profile?.single_message_credits || 0;   // paid $0.99 single messages not used yet
+  const canSend = plan !== "free" || credits > 0;          // false once a trial expires and no credit is left
   const tState = trialState(profile);
   const userName = profile?.full_name?.split(" ")[0] || "there";
 
@@ -1122,7 +1125,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
 
   function canUse(char) {
     if (TEST_MODE) return true;
-    if (plan === "free") return false; // no active trial / paid plan → sending is locked
+    if (plan === "free") return credits > 0 && BIG_THREE.includes(char.slug); // single message: one send from one of the big three
     return (PLAN_RANK[plan] || 0) >= (PLAN_RANK[char.required_plan] || 0);
   }
 
@@ -1195,6 +1198,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
       localStorage.setItem("mm_pending_share", "true");
       setShowMomentModal(true);
       loadData();
+      onProfileUpdated?.(); // refresh the single-message count
     } catch (err) {
       setToast(`Error: ${err.message}`);
     } finally {
@@ -1224,6 +1228,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
       localStorage.setItem("mm_pending_share", "true");
       setShowMomentModal(true);
       loadData();
+      onProfileUpdated?.(); // refresh the single-message count
     } catch (err) {
       setToast(`Error: ${err.message}`);
     } finally {
@@ -1326,6 +1331,17 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
         )}
 
         {canSend && (<>
+        {plan === "free" && credits > 0 && (
+          <div className="fade-up-1" style={{ marginBottom:28, background:"rgba(201,147,58,0.12)", border:`1px solid ${T.gold}`, borderRadius:14, padding:"16px 20px", textAlign:"center" }}>
+            <div style={{ fontSize:15, fontWeight:600, color:T.goldLight, marginBottom:4 }}>
+              ✨ You have {credits} single {credits === 1 ? "message" : "messages"} ready
+            </div>
+            <div style={{ fontSize:13, color:"rgba(244,238,226,0.75)", fontFamily:"'Lora',serif", lineHeight:1.6 }}>
+              Pick Santa, the Tooth Fairy or the Easter Bunny and send one. Want more magic?{" "}
+              <button onClick={onGoToBilling} style={{ background:"none", border:"none", padding:0, color:T.goldLight, textDecoration:"underline", cursor:"pointer", fontSize:13, fontFamily:"'Lora',serif" }}>See plans</button>
+            </div>
+          </div>
+        )}
         <div className="fade-up-1" style={{ marginBottom:36 }}>
           <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
             <div>
@@ -2523,6 +2539,22 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Quietly re-reads the profile (no login event), e.g. after a send or a payment.
+  async function refreshProfile() {
+    if (!session?.user?.id) return;
+    const { data } = await supabase.from("profiles").select("*").eq("id", session.user.id).single();
+    if (data) setProfile(data);
+  }
+
+  // Coming back from Stripe checkout: the payment reaches us a moment later, so check again a few times.
+  useEffect(() => {
+    if (!session) return;
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("checkout") !== "success") return;
+    window.history.replaceState({}, "", window.location.pathname);
+    [2000, 6000, 12000].forEach(ms => setTimeout(refreshProfile, ms));
+  }, [session]);
+
   async function loadProfile(userId) {
     const { data } = await supabase.from("profiles").select("*").eq("id", userId).single();
     setProfile(data);
@@ -2771,6 +2803,7 @@ export default function App() {
           onGoToPrivacy={()   => goTo("privacy")}
           onGoToAccount={()   => goTo("account")}
           onLogout={handleLogout}
+          onProfileUpdated={refreshProfile}
         />
       )}
 
