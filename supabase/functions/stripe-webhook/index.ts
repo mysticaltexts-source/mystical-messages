@@ -16,6 +16,20 @@ const PRICE_TO_PLAN: Record<string, string> = {
   "price_1Tm2BMJwbJqhqSCz9PyI2d8x": "premium",
 };
 
+// HeyCatch business events. Any failure or slowness here is swallowed.
+async function track(userId: string, name: string, props: Record<string, string> = {}) {
+  try {
+    const send = (async () => {
+      const { analytics } = await import("npm:@heycatch/sdk@0.8.5/server");
+      analytics.init({ projectKey: "hck_pk_ZzKUJUSLBhs6lLEyrB9WCHcDu0h-UjXQ" });
+      await analytics.trackEvent(name, props, { userId });
+    })();
+    await Promise.race([send, new Promise((resolve) => setTimeout(resolve, 3000))]);
+  } catch (err) {
+    console.error("analytics error:", err);
+  }
+}
+
 // Verify Stripe webhook signature using HMAC-SHA256
 async function verifyStripeSignature(body: string, signature: string): Promise<boolean> {
   try {
@@ -101,7 +115,8 @@ serve(async (req) => {
               { p_user: userId, p_session: session.id },
             );
             if (creditError) console.error("add credit error:", creditError.message);
-            else console.log(added ? `Single message credit added for user ${userId}` : `Credit already counted for session ${session.id}`);
+            if (added) await track(userId, "single_message_purchased");
+            if (!creditError) console.log(added ? `Single message credit added for user ${userId}` : `Credit already counted for session ${session.id}`);
           }
           if (session.customer) {
             await supabase.from("profiles").update({ stripe_customer_id: session.customer }).eq("id", userId);
@@ -117,7 +132,10 @@ serve(async (req) => {
             .eq("id", userId);
 
           if (error) console.error("profiles update error:", error.message);
-          else console.log(`Plan set to "${planName}" for user ${userId}`);
+          else {
+            console.log(`Plan set to "${planName}" for user ${userId}`);
+            await track(userId, "subscription_started", { plan: planName });
+          }
         }
 
         // Qualify any pending referral for this user on first payment.
@@ -159,13 +177,17 @@ serve(async (req) => {
       case "customer.subscription.deleted": {
         const sub = event.data.object;
 
-        const { error } = await supabase
+        const { data: canceled, error } = await supabase
           .from("profiles")
           .update({ plan: "free", stripe_subscription_id: null })
-          .eq("stripe_customer_id", sub.customer);
+          .eq("stripe_customer_id", sub.customer)
+          .select("id");
 
         if (error) console.error("profiles update error:", error.message);
-        else console.log(`Plan reset to "free" for customer ${sub.customer}`);
+        else {
+          console.log(`Plan reset to "free" for customer ${sub.customer}`);
+          for (const p of canceled ?? []) await track(p.id, "subscription_canceled");
+        }
         break;
       }
 

@@ -28,6 +28,10 @@
     footer { text-align: center; padding: 24px; font-size: 13px; color: #9a8478; border-top: 1px solid rgba(201,147,58,0.15); }
     footer a { color: #c9933a; margin: 0 10px; }
   </style>
+  <script type="module">
+    import { analytics } from 'https://esm.sh/@heycatch/sdk@0.8.5';
+    analytics.init({ projectKey: 'hck_pk_ZzKUJUSLBhs6lLEyrB9WCHcDu0h-UjXQ', requestBatching: false });
+  </script>
 </head>
 <body>
   <header>
@@ -41,7 +45,7 @@
   <main>
     <div class="label">Legal</div>
     <h1>Privacy Policy</h1>
-    <p class="meta">Last updated: June 2026 · Mystical Texts LLC</p>
+    <p class="meta">Last updated: December 2026 · Mystical Texts LLC</p>
 
     <p class="intro">
       This Privacy Policy describes how <strong>Mystical Texts LLC</strong> collects, uses, and protects
@@ -71,6 +75,7 @@
     <div class="section">
       <h2>5. Data Sharing</h2>
       <p>We do not sell or share your personal information with third parties for marketing purposes. We share data only as necessary to operate the service — including Twilio (SMS delivery), Stripe (payment processing), and Supabase (database and authentication) — all of whom are bound by their own privacy policies.</p>
+      <p>We also use HeyCatch, an analytics service, to understand how our website and app are used. HeyCatch uses cookies or similar browser storage and receives information such as pages visited, clicks, device and browser details, IP address and, for signed-in users, an account ID, plan type, signup date and purchase or subscription events. Our setup is designed not to send HeyCatch your name, email address, phone number, child profile information or message content, and text inside the app is hidden from it.</p>
     </div>
 
     <div class="section">

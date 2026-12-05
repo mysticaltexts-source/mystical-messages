@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { analytics } from "@heycatch/sdk";
 import { supabase, callFunction } from "./lib/supabase.js";
 
 /* ─── TEST MODE ─── */
@@ -661,7 +662,7 @@ function PrivacyScreen({ onBack, menuItems }) {
         <div className="fade-up" style={{ marginBottom:8 }}>
           <SectionLabel>Legal</SectionLabel>
           <DisplayTitle>Privacy Policy</DisplayTitle>
-          <p style={{ fontSize:13, color:T.muted, marginTop:8 }}>Last updated: June 2026 · Mystical Texts LLC</p>
+          <p style={{ fontSize:13, color:T.muted, marginTop:8 }}>Last updated: December 2026 · Mystical Texts LLC</p>
         </div>
 
         <div className="fade-up-1" style={{ marginTop:36 }}>
@@ -673,7 +674,7 @@ function PrivacyScreen({ onBack, menuItems }) {
           {section("2. How We Use Your Information", "Your phone number is used solely to deliver SMS messages from fictional characters that you initiate. Your email is used for account authentication and service communications. Child profile information is used only to personalise message content at your direction.")}
           {section("3. SMS Messaging", "By providing your phone number and checking the consent box during signup, you agree to receive recurring automated text messages from Mystical Messages. Message and data rates may apply. Message frequency varies based on your usage. You may opt out at any time by replying STOP to any message or canceling your account.")}
           {section("4. Message Screening & Content Policy", "All messages composed through Mystical Messages are subject to automated and manual review to ensure they are appropriate for a family audience. Messages that contain content deemed inappropriate, harmful, or unsuitable for children will be flagged. Flagged accounts are subject to suspension pending review, and repeated or serious violations may result in permanent loss of access to Mystical Messages and all associated services.")}
-          {section("5. Data Sharing", "We do not sell or share your personal information with third parties for marketing purposes. We share data only as necessary to operate the service — including Twilio (SMS delivery), Stripe (payment processing), and Supabase (database and authentication) — all of whom are bound by their own privacy policies.")}
+          {section("5. Data Sharing", "We do not sell or share your personal information with third parties for marketing purposes. We share data only as necessary to operate the service — including Twilio (SMS delivery), Stripe (payment processing), and Supabase (database and authentication) — all of whom are bound by their own privacy policies. We also use HeyCatch, an analytics service, to understand how our website and app are used. HeyCatch uses cookies or similar browser storage and receives information such as pages visited, clicks, device and browser details, IP address and, for signed-in users, an account ID, plan type, signup date and purchase or subscription events. Our setup is designed not to send HeyCatch your name, email address, phone number, child profile information or message content, and text inside the app is hidden from it.")}
           {section("6. Data Retention", "Your data is retained for as long as your account is active. You may request deletion of your account and associated data at any time by contacting us at hello@mysticaltexts.com.")}
           {section("7. Security", "We use industry-standard security measures to protect your information. However, no method of transmission over the internet is completely secure, and we cannot guarantee absolute security.")}
           {section("8. Children's Privacy", "Mystical Messages is intended for use by adults (18+) on behalf of their children. We do not knowingly collect personal information directly from children under 13.")}
@@ -733,12 +734,14 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
         });
         if (error) throw error;
       } else {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email: form.email,
           password: form.password,
           options: { data: { ...getAttribution(), full_name: form.name } },
         });
         if (error) throw error;
+        // Remembered so signup_completed is sent once a real session exists (after email confirmation).
+        try { if (data?.user?.id) localStorage.setItem("mm_signup_pending", data.user.id); } catch (_) {}
         setServerError("Check your email to confirm your account, then log in.");
         setMode("login");
       }
@@ -2568,6 +2571,7 @@ export default function App() {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (_event === "SIGNED_OUT") analytics.resetIdentity();
       setSession(session);
       if (session) {
         _signupIntent = false; // an active session means the auth screen won't show; drop any pending CTA intent
@@ -2581,6 +2585,20 @@ export default function App() {
 
     return () => subscription.unsubscribe();
   }, []);
+
+  // HeyCatch identity: runs when the signed-in user or their plan changes.
+  // Email and name are deliberately not sent (pending a privacy policy decision).
+  useEffect(() => {
+    const user = session?.user;
+    if (!user || profile?.id !== user.id) return;
+    analytics.setIdentity(user.id, { plan: profile.plan || "free" }, { signup_date: user.created_at });
+    try {
+      if (localStorage.getItem("mm_signup_pending") === user.id) {
+        localStorage.removeItem("mm_signup_pending");
+        analytics.trackEvent("signup_completed");
+      }
+    } catch (_) {}
+  }, [session?.user?.id, profile?.id, profile?.plan]);
 
   // Quietly re-reads the profile (no login event), e.g. after a send or a payment.
   async function refreshProfile() {
