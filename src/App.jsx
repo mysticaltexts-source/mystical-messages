@@ -94,6 +94,12 @@ function getEffectivePlan(profile) {
   return "free";                                                    // expired / never started
 }
 
+// Basic has no Oh-Crap!! Buttons, no history viewing and one child profile.
+// Trial, Standard, Premium and $0.99 single messages are not limited by this.
+function isBasicPlan(profile) {
+  return getEffectivePlan(profile) === "basic";
+}
+
 /* Format a message date safely. Falls back from the primary timestamp to a
    secondary (e.g. created_at), and shows a dash rather than an epoch date if
    both are null/invalid. */
@@ -239,9 +245,20 @@ function UpgradePrompt({ state, onUpgrade }) {
         {ended ? "Your free magic has ended" : "Unlock the magic"}
       </h3>
       <p style={{ fontSize:14, color:T.body, fontFamily:"'Lora',serif", lineHeight:1.7, maxWidth:420, margin:"0 auto 18px" }}>
-        Your account, message history, and your little ones' profiles are all still here. Keep the wonder going from <strong>$1.99/mo</strong> — cancel anytime.
+        Your account, message history, and your little ones' profiles are all still saved. Keep the wonder going from <strong>$1.99/mo</strong> — cancel anytime. Viewing history comes with Standard and up.
       </p>
       <Btn onClick={onUpgrade}>✦ Choose your plan</Btn>
+    </div>
+  );
+}
+
+function LockedFeature({ title, text, onUpgrade }) {
+  return (
+    <div style={{ background:T.warmWhite, border:`1.5px solid ${T.gold}`, borderRadius:16, padding:"24px 22px", textAlign:"center" }}>
+      <div style={{ fontSize:28, marginBottom:8 }}>🔒</div>
+      <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:17, fontWeight:700, color:T.ink, marginBottom:6 }}>{title}</h3>
+      <p style={{ fontSize:14, color:T.body, fontFamily:"'Lora',serif", lineHeight:1.7, maxWidth:420, margin:"0 auto 14px" }}>{text}</p>
+      <Btn onClick={onUpgrade}>✦ See Standard</Btn>
     </div>
   );
 }
@@ -1058,6 +1075,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const credits = profile?.single_message_credits || 0;   // paid $0.99 single messages not used yet
   const canSend = plan !== "free" || credits > 0;          // false once a trial expires and no credit is left
   const tState = trialState(profile);
+  const isBasic = isBasicPlan(profile);
   const userName = profile?.full_name?.split(" ")[0] || "there";
 
   // Time-of-day greeting from the device's local time (morning until 12pm,
@@ -1350,6 +1368,9 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
             </div>
             <span style={{ fontSize:12, color:"rgba(244,238,226,0.5)", fontStyle:"italic" }}>One tap. Magic in seconds.</span>
           </div>
+          {isBasic ? (
+            <LockedFeature title="Oh-Crap!! Buttons come with Standard" text="One-tap magic for last-minute saves. You can still write or schedule a message below." onUpgrade={onGoToBilling}/>
+          ) : (
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(150px, 1fr))", gap:12 }}>
             {OH_CRAP_DEFAULTS.map(btn => {
               const isSending = ohCrapSending === btn.id;
@@ -1373,6 +1394,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
               );
             })}
           </div>
+          )}
         </div>
 
         <div className="fade-up-2" style={{ marginBottom:36 }}>
@@ -1450,9 +1472,11 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
               <SectionLabel light>History</SectionLabel>
               <h3 style={{ fontFamily:"'Playfair Display', serif", fontSize:19, fontWeight:700, color:T.warmWhite }}>Recent messages</h3>
             </div>
-            <span style={{ fontSize:13, color:T.goldLight, cursor:"pointer" }} onClick={onGoToHistory}>View all →</span>
+            {!isBasic && <span style={{ fontSize:13, color:T.goldLight, cursor:"pointer" }} onClick={onGoToHistory}>View all →</span>}
           </div>
-          {recentMessages.length === 0 ? (
+          {isBasic ? (
+            <LockedFeature title="Message history comes with Standard" text="Your messages are saved. Upgrade to read them again." onUpgrade={onGoToBilling}/>
+          ) : recentMessages.length === 0 ? (
             <div style={{ textAlign:"center", padding:"32px 24px", color:T.muted, background:T.warmWhite, borderRadius:16, border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)" }}>
               <div style={{ fontSize:32, marginBottom:8 }}>✨</div>
               <div style={{ fontFamily:"'Playfair Display', serif", fontSize:16, color:T.ink }}>No messages yet</div>
@@ -1509,29 +1533,29 @@ const PLANS = [
     priceMonthly:"$0.99", periodMonthly:"one-time",
     priceAnnual:null,     periodAnnual:null,     savingsAnnual:null,
     badge:null,
-    features:["1 message, any character","Template or custom","No subscription"], cta:"Send one message" },
+    features:["1 message from Santa, Tooth Fairy or Easter Bunny","Template or custom","No subscription"], cta:"Send one message" },
   { id:"basic",    tier:"Basic",
     priceMonthly:"$1.99", periodMonthly:"/mo",
     priceAnnual:"$19.99", periodAnnual:"/yr",    savingsAnnual:"16%",
     badge:null,
-    features:["Santa & Tooth Fairy","15 templates","Basic scheduling","1 child profile"], cta:"Choose Basic" },
+    features:["Santa & Tooth Fairy","Schedule messages ahead","1 child profile"], cta:"Choose Basic" },
   { id:"standard", tier:"Standard",
     priceMonthly:"$4.99", periodMonthly:"/mo",
     priceAnnual:"$44.99", periodAnnual:"/yr",    savingsAnnual:"25%",
     badge:"Best Value",
-    features:["All 3 core characters","30+ templates","Oh-Crap!! Buttons","Message history","Multiple children","Advanced scheduling"], cta:"Choose Standard" },
+    features:["All 3 core characters","Schedule messages ahead","Oh-Crap!! Buttons","Message history","Multiple children"], cta:"Choose Standard" },
   { id:"premium",  tier:"Premium",
     priceMonthly:"$9.99", periodMonthly:"/mo",
     priceAnnual:"$74.99", periodAnnual:"/yr",    savingsAnnual:"37%",
     badge:null,
-    features:["Everything in Standard","Build your own custom character","Unlimited saved message scripts","Priority support"], cta:"Choose Premium" },
+    features:["Everything in Standard","Create your own character","Priority support"], cta:"Choose Premium" },
 ];
 
 const BADGE_DATA = [
   { id:"trial",    image:"/badge-trial.png",    tier:"Try It Once", priceMonthly:"$0.99",    priceAnnual:null,      badge:null,         description:"Not sure yet? No pressure at all. One magical message, zero commitment — just the perfect way to see your child's face light up.", scrollCta:"Let's give it a whirl ✨" },
-  { id:"basic",    image:"/badge-basic.png",    tier:"Basic",       priceMonthly:"$1.99/mo", priceAnnual:"$19.99/yr", badge:null,         description:"Santa and the Tooth Fairy are standing by. Solid templates, simple scheduling — everything you need to nail the classics.", scrollCta:"This feels right for us →" },
+  { id:"basic",    image:"/badge-basic.png",    tier:"Basic",       priceMonthly:"$1.99/mo", priceAnnual:"$19.99/yr", badge:null,         description:"Santa and the Tooth Fairy are standing by. Schedule ahead and nail the classics.", scrollCta:"This feels right for us →" },
   { id:"standard", image:"/badge-standard.png", tier:"Standard",    priceMonthly:"$4.99/mo", priceAnnual:"$44.99/yr", badge:"Best Value", description:"Honestly? This is the one most families end up loving. All three characters, Oh-Crap!! buttons for those last-minute saves, and plenty of room to grow.", scrollCta:"Ooh yes, this is the one →" },
-  { id:"premium",  image:"/badge-premium.png",  tier:"Premium",     priceMonthly:"$9.99/mo", priceAnnual:"$74.99/yr", badge:null,         description:"You take magic seriously — and I respect it. Build your own characters, write your own scripts, and make every moment uniquely yours.", scrollCta:"Go big — we deserve it ✨" },
+  { id:"premium",  image:"/badge-premium.png",  tier:"Premium",     priceMonthly:"$9.99/mo", priceAnnual:"$74.99/yr", badge:null,         description:"You take magic seriously — and I respect it. Create your own character and make every moment uniquely yours.", scrollCta:"Go big — we deserve it ✨" },
 ];
 
 function BadgeFlipCard({ badge, isFlipped, onFlip, onScrollTo, billingCycle = "monthly" }) {
@@ -1943,7 +1967,7 @@ const BELIEF_LEVELS = [
   { id:"knows",     label:"In on the secret",    desc:"They know — but play along",       color:T.muted },
 ];
 
-function ChildProfileScreen({ session, onBack, menuItems }) {
+function ChildProfileScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
   const [children, setChildren] = useState([]);
   const [editing, setEditing]   = useState(null);
   const [form, setForm]         = useState({ name:"", age:"", avatar:"🧒", belief_level:"full", notes:"" });
@@ -1968,7 +1992,8 @@ function ChildProfileScreen({ session, onBack, menuItems }) {
     setSaving(true);
     try {
       if (editing === "new") {
-        await supabase.from("children").insert({ ...form, parent_id: session.user.id, age: form.age ? parseInt(form.age) : null });
+        const { error } = await supabase.from("children").insert({ ...form, parent_id: session.user.id, age: form.age ? parseInt(form.age) : null });
+        if (error) throw error;
         setToast(`${form.avatar} ${form.name} added!`);
       } else {
         await supabase.from("children").update({ ...form, age: form.age ? parseInt(form.age) : null }).eq("id", editing);
@@ -2027,7 +2052,11 @@ function ChildProfileScreen({ session, onBack, menuItems }) {
           })}
         </div>
 
-        {editing === null && (
+        {editing === null && isBasicPlan(profile) && children.length >= 1 && (
+          <LockedFeature title="More children come with Standard" text="Basic includes one child profile." onUpgrade={onGoToBilling}/>
+        )}
+
+        {editing === null && !(isBasicPlan(profile) && children.length >= 1) && (
           <button onClick={openNew} style={{ width:"100%", padding:18, borderRadius:16, border:"2px dashed rgba(232,201,122,0.4)", background:"transparent", color:T.goldLight, fontSize:14, fontWeight:500, cursor:"pointer", transition:"all 0.2s" }}
             onMouseEnter={e => { e.currentTarget.style.borderColor=T.goldLight; e.currentTarget.style.background="rgba(232,201,122,0.08)"; }}
             onMouseLeave={e => { e.currentTarget.style.borderColor="rgba(232,201,122,0.4)"; e.currentTarget.style.background="transparent"; }}
@@ -2110,7 +2139,8 @@ function ChildProfileScreen({ session, onBack, menuItems }) {
 /* ══════════════════════════════════════
    SCREEN: MESSAGE HISTORY
 ══════════════════════════════════════ */
-function HistoryScreen({ session, onBack, menuItems }) {
+function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
+  const isBasic = isBasicPlan(profile);
   const [messages, setMessages] = useState([]);
   const [filter, setFilter]     = useState("all");
   const [search, setSearch]     = useState("");
@@ -2139,6 +2169,18 @@ function HistoryScreen({ session, onBack, menuItems }) {
     const matchSearch = search === "" || m.body.toLowerCase().includes(search.toLowerCase());
     return matchChar && matchSearch;
   });
+
+  if (isBasic) {
+    return (
+      <div style={{ minHeight:"100vh", position:"relative", overflow:"hidden", background:NIGHT_BG }}>
+        <NightSky/>
+        <PageNav onBack={onBack} title="Messages" menuItems={menuItems}/>
+        <div style={{ position:"relative", zIndex:1, maxWidth:720, margin:"0 auto", padding:"40px 24px 80px" }}>
+          <LockedFeature title="Message history comes with Standard" text="Your messages are saved. Upgrade to read them again." onUpgrade={onGoToBilling}/>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ minHeight:"100vh", position:"relative", overflow:"hidden", background:NIGHT_BG }}>
@@ -2816,11 +2858,11 @@ export default function App() {
       )}
 
       {screen === "profiles" && session && (
-        <ChildProfileScreen session={session} onBack={() => setScreen("dashboard")} menuItems={navMenuItems}/>
+        <ChildProfileScreen session={session} profile={profile} onGoToBilling={() => goTo("billing")} onBack={() => setScreen("dashboard")} menuItems={navMenuItems}/>
       )}
 
       {screen === "history" && session && (
-        <HistoryScreen session={session} onBack={() => setScreen("dashboard")} menuItems={navMenuItems}/>
+        <HistoryScreen session={session} profile={profile} onGoToBilling={() => goTo("billing")} onBack={() => setScreen("dashboard")} menuItems={navMenuItems}/>
       )}
 
       {screen === "schedule" && session && (
