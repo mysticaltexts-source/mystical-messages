@@ -507,6 +507,35 @@ const FB_POSTS = [
   },
 ];
 
+/* Founder story card. The same wording lives in public/landing.html, so update both together. */
+function FounderNote() {
+  const text = { fontFamily:"'Lora', serif", fontSize:15, color:T.body, lineHeight:1.8, marginBottom:14 };
+  const link = { color:T.gold };
+  return (
+    <div style={{ marginTop:56, textAlign:"center" }}>
+      <SectionLabel light>Who's behind it</SectionLabel>
+      <h3 style={{ fontFamily:"'Playfair Display', serif", fontSize:22, fontWeight:700, color:T.warmWhite, marginBottom:20 }}>Hi, I'm Melissa. I built this.</h3>
+      <Card dark style={{ textAlign:"left", padding:"26px 28px" }}>
+        <img src="/founder.webp" alt="Melissa Hipp, founder of Mystical Texts LLC" width="112" height="112" loading="lazy"
+          style={{ display:"block", width:112, height:112, borderRadius:"50%", objectFit:"cover", margin:"0 auto 18px", border:"2px solid rgba(201,147,58,0.5)" }}/>
+        <p style={text}>
+          My daughter lost her tooth on a Tuesday night. No cash. Not a single dollar bill in the house.
+          All I kept thinking was: I wish the Tooth Fairy could just send her a message. That one moment
+          planted a seed, and from it, Mystical Messages grew.
+        </p>
+        <p style={text}>
+          I'm a parent who's passionate about creating magical childhoods, and I created Mystical Messages through Mystical Texts LLC. Every message goes to your phone, never to a child.
+          If something isn't working, write to me at <a href="mailto:melissa@mysticaltexts.com" style={link}>melissa@mysticaltexts.com</a>.
+        </p>
+        <p style={{ fontFamily:"'Playfair Display', serif", fontSize:15, fontWeight:700, color:T.ink, marginBottom:14 }}>Melissa Hipp, founder, Mystical Texts LLC</p>
+        <p style={{ ...text, marginBottom:0 }}>
+          Follow along: <a href="https://www.tiktok.com/@mysticaltexts" target="_blank" rel="me noopener noreferrer" style={link}>TikTok</a> · <a href="https://www.instagram.com/mysticaltexts" target="_blank" rel="me noopener noreferrer" style={link}>Instagram</a>
+        </p>
+      </Card>
+    </div>
+  );
+}
+
 function AboutScreen({ onBack, menuItems }) {
   return (
     <div style={{ minHeight:"100vh", position:"relative", overflow:"hidden", background:NIGHT_BG }}>
@@ -530,7 +559,7 @@ function AboutScreen({ onBack, menuItems }) {
             firmly in your hands.
           </p>
           <p style={{ fontSize:15, color:"rgba(244,238,226,0.78)" }}>
-            Founded by Melissa Hipp, a parent, with a simple belief: childhood is short, and wonder is worth protecting.
+            We believe childhood is short, and wonder is worth protecting.
             Mystical Messages helps you be the architect of your child's most magical memories.
           </p>
 
@@ -587,6 +616,8 @@ function AboutScreen({ onBack, menuItems }) {
             ))}
           </div>
         </div>
+
+        <FounderNote/>
 
       </div>
       <Footer menuItems={menuItems} dark/>
@@ -1502,6 +1533,8 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
             </div>
           ))}
         </div>
+
+        <FounderNote/>
       </div>
 
       <Footer onGoToAbout={onGoToAbout} onGoToTerms={onGoToTerms} onGoToPrivacy={onGoToPrivacy} dark/>
