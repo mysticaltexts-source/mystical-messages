@@ -611,7 +611,7 @@ function TermsScreen({ onBack, menuItems }) {
         <div className="fade-up" style={{ marginBottom:8 }}>
           <SectionLabel>Legal</SectionLabel>
           <DisplayTitle>Terms of Service</DisplayTitle>
-          <p style={{ fontSize:13, color:T.muted, marginTop:8 }}>Last updated: June 2026 · Mystical Texts LLC</p>
+          <p style={{ fontSize:13, color:T.muted, marginTop:8 }}>Last updated: December 2026 · Mystical Texts LLC</p>
         </div>
 
         <div className="fade-up-1" style={{ marginTop:36 }}>
@@ -622,13 +622,14 @@ function TermsScreen({ onBack, menuItems }) {
 
           {section("1. The Service", "Mystical Messages delivers SMS messages from fictional characters to phone numbers you provide. All messages are sent to parents or guardians — never directly to minors. You are responsible for ensuring the phone number you register is your own.")}
           {section("2. Your Account", "You must provide accurate information when creating an account. You are responsible for all activity under your account. Mystical Texts LLC reserves the right to suspend accounts that violate these terms.")}
-          {section("3. SMS Messaging & Consent", "By subscribing, you consent to receive SMS messages from Mystical Texts LLC via our platform. Message and data rates may apply. You can opt out at any time by replying STOP to any message or canceling your account. This service is provided for personal, non-commercial use only.")}
+          {section("3. SMS Messaging & Consent", "By subscribing, you consent to receive recurring automated SMS messages from Mystical Texts LLC via our platform at the number you provide. Message and data rates may apply. Message frequency varies. You can opt out at any time by replying STOP to any message or canceling your account. Reply HELP for help. This service is provided for personal, non-commercial use only.")}
           {section("4. Payments & Refunds", "Subscriptions are billed monthly or as stated at checkout. Mystical Texts LLC does not offer refunds for partial billing periods. You may cancel your subscription at any time and retain access through the end of your paid period.")}
           {section("5. Prohibited Use", "You may not use Mystical Messages to send messages to phone numbers you do not own or have permission to message. You may not use the service for commercial solicitation, harassment, or any unlawful purpose.")}
           {section("6. Limitation of Liability", "Mystical Texts LLC is not liable for message delivery failures caused by carrier filtering, network issues, or factors outside our control. The service is provided as-is.")}
+          {section("7. Changes to Plans, Pricing and Terms", "We may add, change or remove plan features, and may change prices or these terms. If a change raises your price, removes a significant feature from your paid plan, or materially changes these terms, we will email you at least 30 days before it takes effect. A new price will not apply to a period you have already paid for. If you do not agree with a change, you may cancel before it takes effect.")}
 
           <div style={{ padding:"20px 22px", borderRadius:14, background:T.warmWhite, border:`1px solid rgba(201,147,58,0.15)` }}>
-            <h3 style={{ fontFamily:"'Playfair Display', serif", fontSize:17, fontWeight:700, color:T.ink, marginBottom:8 }}>7. Contact</h3>
+            <h3 style={{ fontFamily:"'Playfair Display', serif", fontSize:17, fontWeight:700, color:T.ink, marginBottom:8 }}>8. Contact</h3>
             <p style={{ fontSize:14, color:T.body, lineHeight:1.8, fontFamily:"'Lora', serif" }}>
               <strong>Mystical Texts LLC</strong><br/>
               <a href="mailto:hello@mysticaltexts.com" style={{ color:T.gold }}>hello@mysticaltexts.com</a><br/>
