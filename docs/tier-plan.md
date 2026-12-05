@@ -1,0 +1,34 @@
+# Tier plan (target)
+
+Saved Dec 4, 2026 at Melissa's request. These are the differences between plans as
+stated on the pricing page before it was trimmed (commit 4b57be5). Goal: build the app
+to enforce and deliver them, then restore them on /pricing.
+
+| | Basic | Standard (Best value) | Premium |
+|---|---|---|---|
+| Monthly | $1.99 | $4.99 | $9.99 |
+| Yearly | $19.99 | $44.99 | $74.99 |
+| Characters | Santa, Tooth Fairy | Santa, Tooth Fairy, Easter Bunny | All three, plus your own |
+| Templates | 15 | 30+ | 30+ |
+| Scheduling | Basic | Advanced | Advanced |
+| Child profiles | 1 | Multiple | Multiple |
+| Oh-Crap!! Buttons | No | Yes | Yes |
+| Message history | No | Yes | Yes |
+| Build your own character | No | No | Yes |
+| Unlimited saved message scripts | No | No | Yes |
+| Priority support | No | No | Yes |
+
+Free trial: everything in Standard for 14 days.
+
+## Decisions that still apply
+- Big three each text from their own number. Custom characters send from the shared
+  Mystical Messages Network number and introduce themselves in the message.
+- $0.99 single message: one message from Santa, the Tooth Fairy or the Easter Bunny.
+
+## To define before building
+- What "Advanced scheduling" does that "Basic scheduling" does not.
+- How the 15 and 30+ template counts are split (the app has 3 per character today).
+
+## Restore when built
+- public/pricing/index.html (plan cards and comparison table)
+- The in-app billing list in src/App.jsx still shows these claims today.
