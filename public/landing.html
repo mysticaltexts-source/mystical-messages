@@ -65,10 +65,6 @@
     .cta-note strong { color: #e8c97a; font-weight: 600; }
     .cta-fine { font-family: 'DM Sans', sans-serif; font-size: 12px; color: #a49cb6; margin-top: 6px; }
     .cta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 14px 22px; }
-    .cta-stats { display: flex; gap: 20px; }
-    .cta-stat { text-align: center; line-height: 1.15; }
-    .cta-stat b { display: block; font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #e8c97a; }
-    .cta-stat span { display: block; font-family: 'DM Sans', sans-serif; font-size: 12px; color: #c7bfd6; margin-top: 3px; }
 
     /* ── Trust chips ── */
     /* Tuned for the dark hero: one solid purple pill + two gold-tinted variants that stay legible on night sky. */
@@ -268,10 +264,6 @@
         <div class="cta-wrap">
           <div class="cta-row">
             <a href="/login?signup=1" class="cta-btn">✨ Start the Magic</a>
-            <div class="cta-stats">
-              <div class="cta-stat"><b id="stat-parents">9</b><span>Parents<br>Registered</span></div>
-              <div class="cta-stat"><b id="stat-messages">37</b><span>Messages<br>Sent</span></div>
-            </div>
           </div>
 
           <div class="trust-chips">
@@ -422,6 +414,7 @@
           If something isn't working, write to me at <a href="mailto:melissa@mysticaltexts.com">melissa@mysticaltexts.com</a>.
         </p>
         <p class="founder-sign">Melissa Hipp, founder, Mystical Texts LLC</p>
+        <p class="founder-social">Follow along: <a href="https://www.tiktok.com/@mysticaltextsofficial" target="_blank" rel="me noopener">TikTok</a> · <a href="https://www.instagram.com/mysticaltexts" target="_blank" rel="me noopener">Instagram</a></p>
       </div>
     </div>
   </main>
@@ -434,24 +427,5 @@
     <a href="/privacy">Privacy Policy</a>
     <a href="/sms-optin">SMS Consent &amp; Opt-In</a>
   </footer>
-  <script>
-    // Live counts from Supabase (get_public_stats). If the call fails, the numbers written in the HTML stay.
-    (function () {
-      var URL = "https://oedkofmpwmlpscsowqdo.supabase.co";
-      var KEY = "sb_publishable_3KMHwNtob-gPNfgaMVfiCQ_z3QkvgXK"; // publishable key, safe in the browser
-      fetch(URL + "/rest/v1/rpc/get_public_stats", {
-        method: "POST",
-        headers: { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" },
-        body: "{}"
-      })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          if (!d || typeof d.parents !== "number" || typeof d.messages_sent !== "number") return;
-          document.getElementById("stat-parents").textContent = d.parents.toLocaleString();
-          document.getElementById("stat-messages").textContent = d.messages_sent.toLocaleString();
-        })
-        .catch(function () {});
-    })();
-  </script>
 </body>
 </html>
