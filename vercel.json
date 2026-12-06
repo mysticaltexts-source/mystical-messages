@@ -70,6 +70,10 @@
     {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
+    },
+    {
+      "source": "/author/:slug",
+      "destination": "/api/author?slug=:slug"
     }
   ]
 }

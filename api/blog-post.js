@@ -1,5 +1,5 @@
 // GET /blog/:slug — one server-rendered article, pulled live from HeyCatch.
-import { getArticle, articleJsonLd, articleTotal, cleanHtml, withToc, page, esc, fmtDate, fmtRead, langAttrs, jsonLdScript, send, notFoundHtml, errorHtml, SITE, SITE_NAME } from "./_lib/blog.js";
+import { getArticle, articleJsonLd, authorPerson, AUTHOR, AUTHOR_PATH, articleTotal, cleanHtml, withToc, page, esc, fmtDate, fmtRead, langAttrs, jsonLdScript, send, notFoundHtml, errorHtml, SITE, SITE_NAME } from "./_lib/blog.js";
 
 export default async function handler(req, res) {
   try {
@@ -19,7 +19,8 @@ export default async function handler(req, res) {
     const total = await articleTotal().catch(() => 1);
 
     const head = [
-      jsonLdScript(article.jsonLd || articleJsonLd(article, `${SITE}${path}`)),
+      // Keep HeyCatch's own BlogPosting data when it sends one, but always credit the real author.
+      jsonLdScript({ ...(article.jsonLd || articleJsonLd(article, `${SITE}${path}`)), author: authorPerson() }),
       article.published ? `<meta property="article:published_time" content="${esc(article.published)}"/>` : "",
       article.updated ? `<meta property="article:modified_time" content="${esc(article.updated)}"/>` : "",
     ].join("\n  ");
@@ -35,8 +36,9 @@ export default async function handler(req, res) {
   <main>
     <article${langAttrs(article.language)}>
       <h1>${esc(article.title)}</h1>
-      <p class="post-meta">${esc(date)}${date && read ? " · " : ""}${esc(read)}</p>
+      <p class="post-meta">By <a href="${AUTHOR_PATH}" rel="author">${esc(AUTHOR.name)}</a>${date ? ` · ${esc(date)}` : ""}${read ? ` · ${esc(read)}` : ""}</p>
       <div class="post-body">${body}</div>
+      <p class="ai-note">This article was drafted with AI assistance and reviewed by <a href="${AUTHOR_PATH}">${esc(AUTHOR.name)}</a>, founder of Mystical Texts LLC.</p>
     </article>
     <a class="back" href="/blog">← All articles</a>
   </main>`,

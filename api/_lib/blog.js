@@ -65,14 +65,13 @@ export async function getArticle(slug) {
 
 // Fallback BlogPosting JSON-LD, used when HeyCatch sends none of its own.
 export function articleJsonLd(article, url) {
-  const authorName = typeof article.author === "string" ? article.author : article.author?.name;
   const org = { "@type": "Organization", name: "Mystical Texts LLC", url: SITE, logo: { "@type": "ImageObject", url: `${SITE}/logo-round.webp` } };
   return {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
     headline: article.title,
     ...(article.meta_description ? { description: article.meta_description } : {}),
-    author: authorName ? { "@type": "Person", name: authorName } : org,
+    author: authorPerson(),
     publisher: org,
     ...(article.published ? { datePublished: article.published } : {}),
     ...((article.updated || article.published) ? { dateModified: article.updated || article.published } : {}),
@@ -81,6 +80,29 @@ export function articleJsonLd(article, url) {
     image: `${SITE}/og-card.jpg`,
   };
 }
+
+// The one author every blog post is credited to. She reviews each AI-assisted draft.
+export const AUTHOR = {
+  slug: "melissa-hipp",
+  name: "Melissa Hipp",
+  jobTitle: "Founder, Mystical Texts LLC",
+  image: `${SITE}/founder.webp`,
+  sameAs: ["https://www.facebook.com/melissa.hipp.3"],
+};
+export const AUTHOR_PATH = `/author/${AUTHOR.slug}`;
+export const AUTHOR_URL = `${SITE}${AUTHOR_PATH}`;
+
+// Person JSON-LD for the author, used as the author of every BlogPosting and on the author page.
+export const authorPerson = () => ({
+  "@type": "Person",
+  "@id": `${AUTHOR_URL}#person`,
+  name: AUTHOR.name,
+  url: AUTHOR_URL,
+  jobTitle: AUTHOR.jobTitle,
+  image: AUTHOR.image,
+  sameAs: AUTHOR.sameAs,
+  worksFor: { "@type": "Organization", "@id": `${SITE}/#organization`, name: "Mystical Texts LLC", url: `${SITE}/` },
+});
 
 // Organization JSON-LD shared by the blog pages; matches the block on the homepage.
 export const ORGANIZATION_LD = {
@@ -251,6 +273,16 @@ h1 { font-family: 'Playfair Display', serif; font-size: 34px; font-weight: 700; 
 .pager { display: flex; justify-content: space-between; margin-top: 28px; font-size: 14px; }
 .pager a { color: #a86f1d; font-weight: 600; text-decoration: none; }
 .post-meta { font-size: 13px; color: #8a7466; margin-bottom: 28px; }
+.post-meta a { color: #a86f1d; font-weight: 600; text-decoration: none; }
+.ai-note { font-size: 14px; color: #6b5646; font-style: italic; border-top: 1px solid rgba(197,138,43,0.2); padding-top: 16px; margin-top: 28px; }
+.ai-note a { color: #a86f1d; }
+.author-head { display: flex; gap: 20px; align-items: center; margin-bottom: 24px; }
+.author-photo { width: 112px; height: 112px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+.author-role { font-size: 14px; color: #8a7466; margin-top: -6px; }
+.author-body p { font-family: 'Lora', serif; font-size: 16.5px; line-height: 1.8; color: #3a2a1b; margin-bottom: 16px; }
+.author-body h2 { font-family: 'Playfair Display', serif; font-size: 22px; color: #2c1e0f; margin: 32px 0 12px; }
+.author-body a { color: #a86f1d; }
+.author-body .meta { font-family: 'DM Sans', sans-serif; font-size: 13px; line-height: 1.4; color: #8a7466; margin: 6px 0 0; }
 .post-body { font-family: 'Lora', serif; font-size: 16.5px; line-height: 1.8; color: #3a2a1b; }
 .post-body h2 { font-family: 'Playfair Display', serif; font-size: 24px; color: #2c1e0f; margin: 36px 0 12px; line-height: 1.3; scroll-margin-top: 16px; }
 .post-body h3 { font-family: 'Playfair Display', serif; font-size: 19px; color: #2c1e0f; margin: 26px 0 8px; }
