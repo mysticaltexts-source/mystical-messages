@@ -17,11 +17,18 @@ const PRICE_TO_PLAN: Record<string, string> = {
 };
 
 // HeyCatch business events. Any failure or slowness here is swallowed.
-async function track(userId: string, name: string, props: Record<string, string> = {}) {
+// When `identity` is given, the user's person properties are updated first.
+async function track(
+  userId: string,
+  name: string,
+  props: Record<string, string> = {},
+  identity?: Record<string, string>,
+) {
   try {
     const send = (async () => {
       const { analytics } = await import("npm:@heycatch/sdk@0.8.5/server");
       analytics.init({ projectKey: "hck_pk_ZzKUJUSLBhs6lLEyrB9WCHcDu0h-UjXQ" });
+      if (identity) await analytics.setIdentity(userId, identity);
       await analytics.trackEvent(name, props, { userId });
     })();
     await Promise.race([send, new Promise((resolve) => setTimeout(resolve, 3000))]);
@@ -115,13 +122,23 @@ serve(async (req) => {
               { p_user: userId, p_session: session.id },
             );
             if (creditError) console.error("add credit error:", creditError.message);
-            if (added) await track(userId, "single_message_purchased");
+            if (added) await track(userId, "credit_purchased");
             if (!creditError) console.log(added ? `Single message credit added for user ${userId}` : `Credit already counted for session ${session.id}`);
           }
           if (session.customer) {
             await supabase.from("profiles").update({ stripe_customer_id: session.customer }).eq("id", userId);
           }
         } else {
+          // Read the saved subscription first: if this checkout's subscription is
+          // already stored, this is a Stripe retry and must not be tracked twice.
+          const { data: before } = await supabase
+            .from("profiles")
+            .select("stripe_subscription_id")
+            .eq("id", userId)
+            .single();
+          const alreadyCounted = !!session.subscription &&
+            before?.stripe_subscription_id === session.subscription;
+
           const { error } = await supabase
             .from("profiles")
             .update({
@@ -134,7 +151,11 @@ serve(async (req) => {
           if (error) console.error("profiles update error:", error.message);
           else {
             console.log(`Plan set to "${planName}" for user ${userId}`);
-            await track(userId, "subscription_started", { plan: planName });
+            if (alreadyCounted) {
+              console.log(`subscription_started already tracked for ${session.subscription}; skipping`);
+            } else {
+              await track(userId, "subscription_started", { plan: planName }, { plan: planName });
+            }
           }
         }
 
