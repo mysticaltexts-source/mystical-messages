@@ -44,7 +44,56 @@ export async function listAllArticles() {
   return { articles, total: total === Infinity ? 0 : total };
 }
 
-export const getArticle = (slug) => hc(`/articles/${encodeURIComponent(slug)}`);
+// The single-article reply may wrap the article ({ article: {...} } or { data: {...} }).
+// Unwrap it, then fill any missing fields from the list entry, which is known to render.
+// Returns null (a 404) when there is no article text, so a blank page is never served.
+export async function getArticle(slug) {
+  const raw = await hc(`/articles/${encodeURIComponent(slug)}`);
+  if (!raw) return null;
+  let a = raw.article || raw.data?.article || raw.data || raw;
+  if (Array.isArray(a)) a = a[0] || {};
+  const content = a.content_html || a.html || a.content || a.body_html || a.body || "";
+  let merged = { ...a, content_html: typeof content === "string" ? content : "" };
+  if (!merged.title || !merged.published || !merged.slug) {
+    const { articles } = await listAllArticles().catch(() => ({ articles: [] }));
+    const listed = articles.find((x) => x.slug === slug || x.id === slug);
+    if (listed) merged = { ...listed, ...Object.fromEntries(Object.entries(merged).filter(([, v]) => v != null && v !== "")) };
+  }
+  if (!String(merged.content_html || "").trim()) return null;
+  return merged;
+}
+
+// Fallback BlogPosting JSON-LD, used when HeyCatch sends none of its own.
+export function articleJsonLd(article, url) {
+  const authorName = typeof article.author === "string" ? article.author : article.author?.name;
+  const org = { "@type": "Organization", name: "Mystical Texts LLC", url: SITE, logo: { "@type": "ImageObject", url: `${SITE}/logo-round.webp` } };
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    headline: article.title,
+    ...(article.meta_description ? { description: article.meta_description } : {}),
+    author: authorName ? { "@type": "Person", name: authorName } : org,
+    publisher: org,
+    ...(article.published ? { datePublished: article.published } : {}),
+    ...((article.updated || article.published) ? { dateModified: article.updated || article.published } : {}),
+    mainEntityOfPage: { "@type": "WebPage", "@id": url },
+    url,
+    image: `${SITE}/og-card.jpg`,
+  };
+}
+
+// Organization JSON-LD shared by the blog pages; matches the block on the homepage.
+export const ORGANIZATION_LD = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": `${SITE}/#organization`,
+  name: "Mystical Messages",
+  legalName: "Mystical Texts LLC",
+  url: `${SITE}/`,
+  logo: `${SITE}/logo-round.webp`,
+  email: "hello@mysticaltexts.com",
+  sameAs: ["https://www.tiktok.com/@mysticaltexts", "https://www.instagram.com/mysticaltexts", "https://www.facebook.com/share/1TxxRNpwU1/"],
+};
 
 // Total count only (cheap) — used to decide whether to show the "Blog" nav link.
 export async function articleTotal() {

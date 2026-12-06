@@ -1,5 +1,5 @@
 // GET /blog/:slug — one server-rendered article, pulled live from HeyCatch.
-import { getArticle, articleTotal, cleanHtml, withToc, page, esc, fmtDate, fmtRead, langAttrs, jsonLdScript, send, notFoundHtml, errorHtml, SITE, SITE_NAME } from "./_lib/blog.js";
+import { getArticle, articleJsonLd, articleTotal, cleanHtml, withToc, page, esc, fmtDate, fmtRead, langAttrs, jsonLdScript, send, notFoundHtml, errorHtml, SITE, SITE_NAME } from "./_lib/blog.js";
 
 export default async function handler(req, res) {
   try {
@@ -19,7 +19,7 @@ export default async function handler(req, res) {
     const total = await articleTotal().catch(() => 1);
 
     const head = [
-      article.jsonLd ? jsonLdScript(article.jsonLd) : "",
+      jsonLdScript(article.jsonLd || articleJsonLd(article, `${SITE}${path}`)),
       article.published ? `<meta property="article:published_time" content="${esc(article.published)}"/>` : "",
       article.updated ? `<meta property="article:modified_time" content="${esc(article.updated)}"/>` : "",
     ].join("\n  ");
