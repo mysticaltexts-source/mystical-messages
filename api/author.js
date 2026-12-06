@@ -63,15 +63,15 @@ export default async function handler(req, res) {
       <h2>Why she built Mystical Messages</h2>
       <p>“My daughter lost her tooth on a Tuesday night. No cash. Not a single dollar bill in the house.”</p>
       <p>“All I kept thinking was: I wish the Tooth Fairy could just send her a message. That one moment planted a seed, and from it, Mystical Messages grew.”</p>
-      <!-- TODO (Melissa): add your experience here, e.g. how long you've been doing this and what else you do. Only facts you're happy to publish. -->
-
-      <h2>How the blog is written</h2>
-      <p>Articles on the Mystical Messages blog are drafted with AI assistance. ${esc(AUTHOR.name)} reviews each one before it is published.</p>
+      <p>For six years before Mystical Messages existed, she sent these messages by hand from her own phone or her husband's while she worked out a better way.</p>
 
       <h2>Find her online</h2>
       <p><a href="${esc(AUTHOR.sameAs[0])}" rel="me noopener" target="_blank">Facebook</a> · Mystical Messages on <a href="https://www.tiktok.com/@mysticaltexts" rel="noopener" target="_blank">TikTok</a> and <a href="https://www.instagram.com/mysticaltexts" rel="noopener" target="_blank">Instagram</a> · Email <a href="mailto:melissa@mysticaltexts.com">melissa@mysticaltexts.com</a></p>
 
       ${list}
+
+      <h2>How the blog is written</h2>
+      <p>Articles on the Mystical Messages blog are drafted with AI assistance. ${esc(AUTHOR.name)} reviews each one before it is published.</p>
     </div>
   </main>`,
   });
