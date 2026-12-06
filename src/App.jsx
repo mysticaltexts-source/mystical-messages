@@ -520,6 +520,8 @@ function FounderNote() {
           style={{ display:"block", width:112, height:112, borderRadius:"50%", objectFit:"cover", margin:"0 auto 18px", border:"2px solid rgba(201,147,58,0.5)" }}/>
         <p style={text}>
           My daughter lost her tooth on a Tuesday night. No cash. Not a single dollar bill in the house.
+        </p>
+        <p style={text}>
           All I kept thinking was: I wish the Tooth Fairy could just send her a message. That one moment
           planted a seed, and from it, Mystical Messages grew.
         </p>
