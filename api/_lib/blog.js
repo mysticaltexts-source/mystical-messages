@@ -2,7 +2,7 @@
 // Articles are fetched live from HeyCatch on every (cached) request — nothing is copied into the database.
 import sanitizeHtml from "sanitize-html";
 
-export const SITE = "https://mysticaltexts.com";
+export const SITE = "https://www.mysticaltexts.com";
 export const SITE_NAME = "Mystical Messages";
 const API_BASE = process.env.HEYCATCH_API_BASE || "https://api.heycatch.ai/v1";
 const SITE_LANG = "en";
