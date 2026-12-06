@@ -1,5 +1,5 @@
 // GET /blog  (and /blog?page=2) — server-rendered article index, pulled live from HeyCatch.
-import { listAllArticles, page, esc, fmtDate, fmtRead, jsonLdScript, send, notFoundHtml, errorHtml, SITE, SITE_NAME } from "./_lib/blog.js";
+import { listAllArticles, ORGANIZATION_LD, page, esc, fmtDate, fmtRead, jsonLdScript, send, notFoundHtml, errorHtml, SITE, SITE_NAME } from "./_lib/blog.js";
 
 const PAGE_SIZE = 20;
 
@@ -41,7 +41,15 @@ export default async function handler(req, res) {
         name: `${SITE_NAME} Blog`,
         url: `${SITE}/blog`,
         publisher: { "@type": "Organization", name: "Mystical Texts LLC", url: SITE },
+        blogPost: slice.map((a) => ({
+          "@type": "BlogPosting",
+          headline: a.title,
+          url: `${SITE}/blog/${encodeURIComponent(a.slug)}`,
+          ...(a.published ? { datePublished: a.published } : {}),
+          ...((a.updated || a.published) ? { dateModified: a.updated || a.published } : {}),
+        })),
       }),
+      jsonLdScript(ORGANIZATION_LD),
     ].join("\n  ");
 
     const html = page({
@@ -53,7 +61,7 @@ export default async function handler(req, res) {
       body: `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span aria-current="page">Blog</span></nav>
   <main>
     <div class="index-head"><p class="label">The Mystical Messages Blog</p><h1>Keep the magic going</h1></div>
-    <p class="lead">Ideas and how-tos for parents who love a little holiday wonder.</p>
+    <p class="lead">The Mystical Messages blog is a collection of ideas and how-tos for parents who keep Santa, the Tooth Fairy and the Easter Bunny real at home.</p>
     ${list}
     ${pager}
   </main>`,

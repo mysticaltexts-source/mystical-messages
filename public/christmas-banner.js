@@ -56,7 +56,7 @@
     var html =
       '<div class="xmas-banner" role="region" aria-label="Christmas announcement">' +
         '<div class="xb-inner">' +
-          '<p class="xb-msg">Santa is taking text requests. Schedule his messages before Christmas Eve.</p>' +
+          '<div class="xb-msg">Santa is taking text requests. Schedule his messages before Christmas Eve.</div>' +
           '<div class="xb-row">' +
             '<span class="xb-count' + (daysLeft === 0 ? " xb-long" : "") + '">' + sparkle + countdown + '</span>' +
             '<a class="xb-btn" href="' + SIGNUP_URL + '">✨ Start the Magic</a>' +

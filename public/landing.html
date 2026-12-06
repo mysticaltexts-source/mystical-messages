@@ -230,10 +230,10 @@
     analytics.init({ projectKey: 'hck_pk_ZzKUJUSLBhs6lLEyrB9WCHcDu0h-UjXQ', requestBatching: false });
   </script>
   <script type="application/ld+json">
-  {"@context": "https://schema.org", "@type": "Organization", "name": "Mystical Messages", "legalName": "Mystical Texts LLC", "url": "https://mysticaltexts.com/", "logo": "https://mysticaltexts.com/logo-round.webp", "email": "hello@mysticaltexts.com", "sameAs": ["https://www.tiktok.com/@mysticaltexts", "https://www.instagram.com/mysticaltexts", "https://www.facebook.com/share/1TxxRNpwU1/"]}
-  </script>
-  <script type="application/ld+json">
-  {"@context": "https://schema.org", "@type": "WebSite", "@id": "https://mysticaltexts.com/#website", "name": "Mystical Messages", "url": "https://mysticaltexts.com/", "publisher": {"@type": "Organization", "name": "Mystical Messages", "url": "https://mysticaltexts.com/"}}
+  {"@context": "https://schema.org", "@graph": [
+    {"@type": "Organization", "@id": "https://mysticaltexts.com/#organization", "name": "Mystical Messages", "legalName": "Mystical Texts LLC", "url": "https://mysticaltexts.com/", "logo": "https://mysticaltexts.com/logo-round.webp", "email": "hello@mysticaltexts.com", "description": "Mystical Messages is a parent-controlled text message service that sends personalized texts from Santa, the Tooth Fairy, the Easter Bunny and more to a parent's phone.", "sameAs": ["https://www.tiktok.com/@mysticaltexts", "https://www.instagram.com/mysticaltexts", "https://www.facebook.com/share/1TxxRNpwU1/"]},
+    {"@type": "WebSite", "@id": "https://mysticaltexts.com/#website", "name": "Mystical Messages", "url": "https://mysticaltexts.com/", "publisher": {"@id": "https://mysticaltexts.com/#organization"}}
+  ]}
   </script>
 </head>
 <body>
@@ -338,7 +338,7 @@
             </div>
 
             <div class="msg-group">
-              <div class="bubble">Hello Tommy! 🧚 Word just reached me that a very brave little one lost a tooth tonight — and what a beauty it is! My flight path is completely full this evening, but a tooth this special absolutely cannot be missed. Tuck it safely under your pillow tomorrow night and I promise to visit before morning. Sweet dreams! 💫</div>
+              <div class="bubble">Hello Tommy! 🧚 Word just reached me that a very brave little one lost a tooth tonight. My flight path is full this evening, so tuck it under your pillow tomorrow night and I’ll visit before morning. Sweet dreams! 💫</div>
               <div class="msg-time">9:17 pm</div>
             </div>
           </div>
@@ -438,6 +438,8 @@
         </p>
         <p>
           I'm a parent who's passionate about creating magical childhoods, and I created Mystical Messages through Mystical Texts LLC. Every message goes to your phone, never to a child.
+        </p>
+        <p>
           If something isn't working, write to me at <a href="mailto:melissa@mysticaltexts.com">melissa@mysticaltexts.com</a>.
         </p>
         <p class="founder-sign">Melissa Hipp, founder, Mystical Texts LLC</p>
