@@ -43,6 +43,15 @@
     import { analytics } from 'https://esm.sh/@heycatch/sdk@0.8.5';
     analytics.init({ projectKey: 'hck_pk_ZzKUJUSLBhs6lLEyrB9WCHcDu0h-UjXQ', requestBatching: false });
   </script>
+  <style>
+    .crumbs, .related { max-width: 720px; margin: 0 auto; padding: 14px 24px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: #8a7466; }
+    .related { text-align: center; }
+    .crumbs a, .related a { color: #a86f1d; }
+    .related a { display: inline-block; margin: 4px 8px; }
+  </style>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "WebPage", "name": "Terms of Service \u2014 Mystical Messages", "description": "The Terms of Service for Mystical Messages by Mystical Texts LLC: accounts, text messaging, plans, pricing, cancellation and acceptable use.", "url": "https://mysticaltexts.com/terms", "isPartOf": {"@type": "WebSite", "@id": "https://mysticaltexts.com/#website", "name": "Mystical Messages", "url": "https://mysticaltexts.com/"}, "breadcrumb": {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Home", "item": "https://mysticaltexts.com/"}, {"@type": "ListItem", "position": 2, "name": "Terms of Service", "item": "https://mysticaltexts.com/terms"}]}}
+  </script>
 </head>
 <body>
   <header>
@@ -53,6 +62,7 @@
     </nav>
   </header>
 
+  <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Home</a> › <span aria-current="page">Terms of Service</span></nav>
   <main>
     <div class="label">Legal</div>
     <h1>Terms of Service</h1>
@@ -107,6 +117,13 @@
       </p>
     </div>
   </main>
+
+  <nav class="related" aria-label="Related pages">
+    <strong>Related:</strong>
+    <a href="/pricing">Pricing</a>
+    <a href="/sms-optin">SMS Consent &amp; Opt-In</a>
+    <a href="/privacy">Privacy Policy</a>
+  </nav>
 
   <footer>
     © 2026 Mystical Texts LLC &nbsp;·&nbsp;
