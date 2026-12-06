@@ -264,8 +264,8 @@ function LockedFeature({ title, text, onUpgrade }) {
   );
 }
 
-function Toast({ message, onDone }) {
-  useEffect(() => { const t = setTimeout(onDone, 2800); return () => clearTimeout(t); }, []);
+function Toast({ message, onDone, ms = 2800 }) {
+  useEffect(() => { const t = setTimeout(onDone, ms); return () => clearTimeout(t); }, []);
   return (
     <div style={{
       position:"fixed", bottom:24, left:"50%", transform:"translateX(-50%)",
@@ -2697,7 +2697,7 @@ export default function App() {
 
   // Coming back from Stripe checkout: the payment reaches us a moment later, so check again a few times.
   useEffect(() => {
-    if (!session) return;
+    if (!session || loading) return;
     const q = new URLSearchParams(window.location.search);
     const result = q.get("checkout");
     if (result !== "success" && result !== "cancelled") return;
@@ -2705,7 +2705,7 @@ export default function App() {
     if (result === "cancelled") { setRedeemToast("No problem, you weren't charged."); return; }
     setRedeemToast("✨ Thank you! Your plan is updating…");
     [2000, 6000, 12000].forEach(ms => setTimeout(refreshProfile, ms));
-  }, [session]);
+  }, [session, loading]);
 
   async function loadProfile(userId) {
     const { data } = await supabase.from("profiles").select("*").eq("id", userId).single();
@@ -2861,7 +2861,7 @@ export default function App() {
           </div>
         </div>
       )}
-      {redeemToast && <Toast message={redeemToast} onDone={() => setRedeemToast(null)}/>}
+      {redeemToast && <Toast message={redeemToast} ms={6000} onDone={() => setRedeemToast(null)}/>}
 
       {/* ── SMS consent overlay for returning users ── */}
       {showConsentOverlay && (
