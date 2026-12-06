@@ -54,8 +54,9 @@ serve(async (req) => {
     const stripeBody: Record<string, unknown> = {
       mode,
       line_items: [{ price: price_id, quantity: 1 }],
-      success_url: `${APP_URL}/?checkout=success`,
-      cancel_url: `${APP_URL}/?checkout=cancelled`,
+      // /login serves the app; "/" is the static landing page and would skip the app
+      success_url: `${APP_URL}/login?checkout=success`,
+      cancel_url: `${APP_URL}/login?checkout=cancelled`,
       customer_email: user.email,
       metadata: {
         user_id: user.id,

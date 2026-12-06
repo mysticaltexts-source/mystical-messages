@@ -2699,8 +2699,11 @@ export default function App() {
   useEffect(() => {
     if (!session) return;
     const q = new URLSearchParams(window.location.search);
-    if (q.get("checkout") !== "success") return;
+    const result = q.get("checkout");
+    if (result !== "success" && result !== "cancelled") return;
     window.history.replaceState({}, "", window.location.pathname);
+    if (result === "cancelled") { setRedeemToast("No problem, you weren't charged."); return; }
+    setRedeemToast("✨ Thank you! Your plan is updating…");
     [2000, 6000, 12000].forEach(ms => setTimeout(refreshProfile, ms));
   }, [session]);
 
