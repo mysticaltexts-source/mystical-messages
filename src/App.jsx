@@ -581,7 +581,7 @@ function AboutScreen({ onBack, menuItems }) {
               <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:20, fontWeight:700, color:T.warmWhite }}>Magic in the making</h3>
             </div>
             <a
-              href="https://www.facebook.com/share/1BZD8axBSD/?mibextid=wwXIfr"
+              href="https://www.facebook.com/share/1TxxRNpwU1/"
               target="_blank" rel="noopener noreferrer"
               style={{ fontSize:13, color:T.goldLight, textDecoration:"none", whiteSpace:"nowrap" }}
             >
