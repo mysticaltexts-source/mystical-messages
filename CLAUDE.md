@@ -28,13 +28,9 @@ Add `VITE_TEST_MODE=true` to skip Twilio SMS calls entirely during development (
 
 ## Launch Day Checklist
 
-### Payments (do when ready to take real payments)
+### Payments — DONE (live; prelaunch intercept removed)
 
-1. **Remove the prelaunch intercept** in `src/App.jsx` around line 1377 — delete this line:
-   ```js
-   return; // prelaunch intercept — remove this block when payments go live
-   ```
-   Then commit, push, and redeploy.
+Checkout goes straight to Stripe. `create-checkout-session` (deployed on the source Supabase project) returns customers to `/login?checkout=success` or `/login?checkout=cancelled`, which the app turns into a thank-you / "you weren't charged" message. Do not point those URLs at `/`: that is the static landing page and the app never loads.
 
 ### Twilio / SMS — DONE (brand/10DLC approved; live sends and scheduled sends confirmed working Oct 2026)
 
