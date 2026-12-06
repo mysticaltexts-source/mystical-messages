@@ -461,6 +461,7 @@ function Footer({ onGoToAbout, onGoToTerms, onGoToPrivacy, dark=false, menuItems
         <img src="/logo-round.webp" alt="" width="400" height="380" style={{ width:19, height:19, borderRadius:"50%", flexShrink:0 }}/>
         <span style={{ fontSize:12, color:metaColor }}>© 2026 Mystical Texts LLC</span>
         <button onClick={onGoToAbout} style={{ background:"none", border:"none", color:T.gold, fontSize:13, cursor:"pointer", textDecoration:"underline" }}>About</button>
+        <a href="/blog" style={{ color:T.gold, fontSize:13 }}>Blog</a>
         <button onClick={onGoToTerms} style={{ background:"none", border:"none", color:T.gold, fontSize:13, cursor:"pointer", textDecoration:"underline" }}>Terms</button>
         <button onClick={onGoToPrivacy} style={{ background:"none", border:"none", color:T.gold, fontSize:13, cursor:"pointer", textDecoration:"underline" }}>Privacy</button>
       </footer>
@@ -474,6 +475,7 @@ function Footer({ onGoToAbout, onGoToTerms, onGoToPrivacy, dark=false, menuItems
         <p style={{ fontSize:13, color:metaColor, marginBottom:12 }}>© 2026 Mystical Texts LLC. All rights reserved.</p>
         <div style={{ display:"flex", justifyContent:"center", gap:24, flexWrap:"wrap" }}>
           <button onClick={onGoToAbout} style={{ background:"none", border:"none", color:T.gold, fontSize:13, cursor:"pointer", textDecoration:"underline" }}>About</button>
+          <a href="/blog" style={{ color:T.gold, fontSize:13 }}>Blog</a>
           <button onClick={onGoToTerms} style={{ background:"none", border:"none", color:T.gold, fontSize:13, cursor:"pointer", textDecoration:"underline" }}>Terms of Service</button>
           <button onClick={onGoToPrivacy} style={{ background:"none", border:"none", color:T.gold, fontSize:13, cursor:"pointer", textDecoration:"underline" }}>Privacy Policy</button>
           <a href="mailto:hello@mysticaltexts.com" style={{ color:T.gold, fontSize:13 }}>Contact</a>
@@ -869,6 +871,7 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
 
         <div className="fade-up-3" style={{ marginTop:16, display:"flex", justifyContent:"center", gap:20 }}>
           <button onClick={onGoToAbout} style={{ background:"none", border:"none", color:"rgba(255,255,255,0.25)", cursor:"pointer", fontSize:12, textDecoration:"underline" }}>About</button>
+          <a href="/blog" style={{ color:"rgba(255,255,255,0.25)", fontSize:12 }}>Blog</a>
           <button onClick={onGoToTerms} style={{ background:"none", border:"none", color:"rgba(255,255,255,0.25)", cursor:"pointer", fontSize:12, textDecoration:"underline" }}>Terms</button>
           <button onClick={onGoToPrivacy} style={{ background:"none", border:"none", color:"rgba(255,255,255,0.25)", cursor:"pointer", fontSize:12, textDecoration:"underline" }}>Privacy</button>
         </div>

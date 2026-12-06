@@ -37,6 +37,21 @@ export default async function handler(req, res) {
       pageNum < pages ? `<link rel="next" href="${SITE}/blog?page=${pageNum + 1}"/>` : "",
       jsonLdScript({
         "@context": "https://schema.org",
+        "@type": "WebPage",
+        name: title,
+        description,
+        url: `${SITE}${path}`,
+        isPartOf: { "@type": "WebSite", "@id": `${SITE}/#website`, name: SITE_NAME, url: `${SITE}/` },
+        breadcrumb: {
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Home", item: `${SITE}/` },
+            { "@type": "ListItem", position: 2, name: "Blog", item: `${SITE}/blog` },
+          ],
+        },
+      }),
+      jsonLdScript({
+        "@context": "https://schema.org",
         "@type": "Blog",
         name: `${SITE_NAME} Blog`,
         url: `${SITE}/blog`,

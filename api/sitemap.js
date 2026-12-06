@@ -1,7 +1,7 @@
 // GET /sitemap.xml — your existing pages plus /blog and every /blog/{slug} (lastmod from `updated`).
 import { listAllArticles, esc, SITE } from "./_lib/blog.js";
 
-const STATIC = ["/", "/pricing", "/privacy", "/terms", "/sms-optin"];
+const STATIC = ["/", "/pricing", "/privacy", "/terms", "/sms-optin", "/author/melissa-hipp"];
 const STATIC_LASTMOD = "2026-12-05";
 
 export default async function handler(req, res) {
