@@ -7,6 +7,12 @@ if (!supabaseUrl || !supabaseAnon) {
   console.error('Missing Supabase environment variables. Check your .env file.')
 }
 
+// Read before createClient, which consumes and clears the link details in the address.
+const linkHash = typeof window !== 'undefined' ? window.location.hash : ''
+export const isRecoveryLink = /type=recovery/.test(linkHash)
+export const isExpiredLink = /error_code=otp_expired/.test(linkHash)
+export const passwordResetRedirect = () => `${window.location.origin}/login`
+
 export const supabase = createClient(supabaseUrl, supabaseAnon)
 
 // Helper: call a Supabase Edge Function with the current user's auth token

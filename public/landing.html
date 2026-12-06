@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8"/>
+  <script>
+    // A password reset link that lands here is passed on to the app.
+    if (/type=recovery|error_code=otp_expired/.test(location.hash)) location.replace("/login" + location.hash);
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Mystical Messages — Magic, delivered right to your phone</title>
   <link rel="canonical" href="https://mysticaltexts.com/"/>
@@ -421,7 +425,7 @@
       <div class="how-label">Who's behind it</div>
       <h2>Hi, I'm Melissa. I built this.</h2>
       <div class="founder-card">
-        <img class="founder-photo" src="/founder.webp" alt="Melissa Hipp, founder of Mystical Texts LLC" width="360" height="360" loading="lazy"/>
+        <img class="founder-photo" src="/founder.webp" alt="Melissa Hipp, founder of Mystical Texts LLC" width="360" height="360"/>
         <p>
           My daughter lost her tooth on a Tuesday night. No cash. Not a single dollar bill in the house.
           All I kept thinking was: I wish the Tooth Fairy could just send her a message. That one moment

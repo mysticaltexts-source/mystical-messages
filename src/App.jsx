@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { analytics } from "@heycatch/sdk";
-import { supabase, callFunction } from "./lib/supabase.js";
+import { supabase, callFunction, isRecoveryLink, isExpiredLink, passwordResetRedirect } from "./lib/supabase.js";
 
 /* ─── TEST MODE ─── */
 // Set VITE_TEST_MODE to any non-empty value in Vercel env vars to skip Twilio charges.
@@ -737,14 +737,14 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
   const [form, setForm] = useState({ email:"", password:"", name:"", confirmPassword:"" });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [serverError, setServerError] = useState("");
+  const [serverError, setServerError] = useState(isExpiredLink ? "That email link has expired or was already used. Request a new one." : "");
 
   const set = k => v => setForm(f => ({ ...f, [k]:v }));
 
   function validate() {
     const e = {};
     if (!form.email.includes("@")) e.email = "Enter a valid email";
-    if (form.password.length < 6) e.password = "Password must be 6+ characters";
+    if (mode !== "forgot" && form.password.length < 6) e.password = "Password must be 6+ characters";
     if (mode === "signup") {
       if (!form.name.trim()) e.name = "Your name is required";
       if (form.password !== form.confirmPassword) e.confirmPassword = "Passwords don't match";
@@ -759,7 +759,11 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
     setServerError("");
 
     try {
-      if (mode === "login") {
+      if (mode === "forgot") {
+        const { error } = await supabase.auth.resetPasswordForEmail(form.email, { redirectTo: passwordResetRedirect() });
+        if (error) throw error;
+        setServerError("Check your email for a reset link. It arrives if that address has an account.");
+      } else if (mode === "login") {
         const { error } = await supabase.auth.signInWithPassword({
           email: form.email, password: form.password,
         });
@@ -793,7 +797,7 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
         <div className="fade-up" style={{ textAlign:"center", marginBottom:32 }}>
           <img src="/logo-badge.webp" alt="Mystical Messages" width="900" height="742" style={{ display:"block", width:"min(190px, 62%)", height:"auto", margin:"0 auto 14px", filter:"drop-shadow(0 12px 30px rgba(0,0,0,0.5))" }}/>
           <div style={{ fontFamily:"'Cinzel Decorative','Playfair Display', serif", fontSize:15, letterSpacing:"0.02em", color:"rgba(255,255,255,0.62)" }}>
-            {mode === "login" ? "Welcome back" : "Create your parent account"}
+            {mode === "login" ? "Welcome back" : mode === "forgot" ? "Reset your password" : "Create your parent account"}
           </div>
         </div>
 
@@ -818,9 +822,14 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
             <div style={{ color:"rgba(255,255,255,0.9)" }}>
               <Input label="Email address" type="email" value={form.email} onChange={set("email")} placeholder="you@email.com" icon="✉️" error={errors.email}/>
             </div>
-            <div style={{ color:"rgba(255,255,255,0.9)" }}>
-              <Input label="Password" type="password" value={form.password} onChange={set("password")} placeholder="••••••••" icon="🔒" error={errors.password} hint={mode==="signup" ? "Minimum 6 characters" : undefined}/>
-            </div>
+            {mode !== "forgot" && (
+              <div style={{ color:"rgba(255,255,255,0.9)" }}>
+                <Input label="Password" type="password" value={form.password} onChange={set("password")} placeholder="••••••••" icon="🔒" error={errors.password} hint={mode==="signup" ? "Minimum 6 characters" : undefined}/>
+              </div>
+            )}
+            {mode === "login" && (
+              <button onClick={() => { setMode("forgot"); setErrors({}); setServerError(""); }} style={{ alignSelf:"flex-end", background:"none", border:"none", color:T.goldLight, cursor:"pointer", fontSize:13, textDecoration:"underline" }}>Forgot password?</button>
+            )}
             {mode === "signup" && (
               <div style={{ color:"rgba(255,255,255,0.9)" }}>
                 <Input label="Confirm password" type="password" value={form.confirmPassword} onChange={set("confirmPassword")} placeholder="••••••••" icon="🔒" error={errors.confirmPassword}/>
@@ -832,8 +841,11 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
               </div>
             )}
             <Btn onClick={submit} loading={loading} style={{ marginTop:4, width:"100%", justifyContent:"center" }}>
-              {mode === "login" ? "✦ Log In" : "✦ Create Account"}
+              {mode === "login" ? "✦ Log In" : mode === "forgot" ? "✦ Send reset link" : "✦ Create Account"}
             </Btn>
+            {mode === "forgot" && (
+              <button onClick={() => { setMode("login"); setErrors({}); setServerError(""); }} style={{ background:"none", border:"none", color:"rgba(255,255,255,0.6)", cursor:"pointer", fontSize:13, textDecoration:"underline" }}>Back to log in</button>
+            )}
           </div>
 
           {mode === "signup" && (
@@ -859,6 +871,45 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
           <button onClick={onGoToPrivacy} style={{ background:"none", border:"none", color:"rgba(255,255,255,0.25)", cursor:"pointer", fontSize:12, textDecoration:"underline" }}>Privacy</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   SCREEN: NEW PASSWORD (opened from the reset email)
+══════════════════════════════════════ */
+function NewPasswordScreen({ onDone, onCancel }) {
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  async function save() {
+    if (password.length < 6) { setError("Password must be 6+ characters"); return; }
+    if (password !== confirm) { setError("Passwords don't match"); return; }
+    setLoading(true);
+    setError("");
+    const { error } = await supabase.auth.updateUser({ password });
+    setLoading(false);
+    if (error) setError(error.message);
+    else setSaved(true);
+  }
+
+  return (
+    <div style={{ minHeight:"100vh", background:T.midnight, display:"flex", alignItems:"center", justifyContent:"center", padding:24 }}>
+      <Card style={{ width:"100%", maxWidth:420, display:"flex", flexDirection:"column", gap:16 }}>
+        <h2 style={{ fontFamily:"'Playfair Display', serif", fontSize:22, color:T.ink }}>{saved ? "Password saved" : "Choose a new password"}</h2>
+        {saved ? (
+          <Btn onClick={onDone} style={{ width:"100%", justifyContent:"center" }}>Continue</Btn>
+        ) : (<>
+          <Input label="New password" type="password" value={password} onChange={setPassword} hint="Minimum 6 characters"/>
+          <Input label="Confirm new password" type="password" value={confirm} onChange={setConfirm}/>
+          {error && <div style={{ fontSize:13, color:T.danger }}>{error}</div>}
+          <Btn onClick={save} loading={loading} style={{ width:"100%", justifyContent:"center" }}>Save new password</Btn>
+          <button onClick={onCancel} style={{ background:"none", border:"none", color:T.muted, cursor:"pointer", fontSize:13, textDecoration:"underline" }}>Cancel and log out</button>
+        </>)}
+      </Card>
     </div>
   );
 }
@@ -1686,7 +1737,7 @@ function AccountScreen({ session, profile, onBack, menuItems, onProfileUpdated, 
   }
 
   async function resetPassword() {
-    const { error } = await supabase.auth.resetPasswordForEmail(session.user.email);
+    const { error } = await supabase.auth.resetPasswordForEmail(session.user.email, { redirectTo: passwordResetRedirect() });
     if (error) setToast("Couldn't send reset email.");
     else setResetSent(true);
   }
@@ -2579,6 +2630,7 @@ export default function App() {
   const [codeLoading, setCodeLoading]       = useState(false);
   const [codeError, setCodeError]           = useState(null);
   const [redeemToast, setRedeemToast]       = useState(null);
+  const [recovering, setRecovering]         = useState(isRecoveryLink);
 
   function goTo(s) {
     setPrevScreen(screen);
@@ -2604,7 +2656,8 @@ export default function App() {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (_event === "SIGNED_OUT") analytics.resetIdentity();
+      if (_event === "SIGNED_OUT") { analytics.resetIdentity(); setRecovering(false); }
+      if (_event === "PASSWORD_RECOVERY") setRecovering(true);
       setSession(session);
       if (session) {
         _signupIntent = false; // an active session means the auth screen won't show; drop any pending CTA intent
@@ -2734,6 +2787,14 @@ export default function App() {
       <FontLink/>
       <style>{G}</style>
       <LoadingScreen/>
+    </>
+  );
+
+  if (recovering && session) return (
+    <>
+      <FontLink/>
+      <style>{G}</style>
+      <NewPasswordScreen onDone={() => setRecovering(false)} onCancel={handleLogout}/>
     </>
   );
 
