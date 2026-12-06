@@ -36,7 +36,7 @@ export default async function handler(req, res) {
   <main>
     <article${langAttrs(article.language)}>
       <h1>${esc(article.title)}</h1>
-      <p class="post-meta">By <a href="${AUTHOR_PATH}" rel="author">${esc(AUTHOR.name)}</a>${date ? ` · ${esc(date)}` : ""}${read ? ` · ${esc(read)}` : ""}</p>
+      <div class="post-meta">By <a href="${AUTHOR_PATH}" rel="author">${esc(AUTHOR.name)}</a>${date ? ` · ${esc(date)}` : ""}${read ? ` · ${esc(read)}` : ""}</div>
       <div class="post-body">${body}</div>
       <p class="ai-note">This article was drafted with AI assistance and reviewed by <a href="${AUTHOR_PATH}">${esc(AUTHOR.name)}</a>, founder of Mystical Texts LLC.</p>
     </article>
