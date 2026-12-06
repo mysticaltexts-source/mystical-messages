@@ -2708,6 +2708,14 @@ export default function App() {
       .catch(() => {});
   }, [session?.user?.id, profile?.id, profile?.plan]);
 
+  // HeyCatch screen views: the app has no router, so the URL never changes after login.
+  // Sends only the screen name (never names, phone numbers or message text). Skips "auth".
+  const signedIn = !!session?.user;
+  useEffect(() => {
+    if (!signedIn || screen === "auth") return;
+    analytics.trackEvent("screen_viewed", { screen });
+  }, [screen, signedIn]);
+
   // Quietly re-reads the profile (no login event), e.g. after a send or a payment.
   async function refreshProfile() {
     if (!session?.user?.id) return;
