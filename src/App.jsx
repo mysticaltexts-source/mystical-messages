@@ -2616,6 +2616,10 @@ function getOhCrapTemplate(btnId, childName) {
   return t[btnId] || `A little magic is coming your way, ${childName}! ✨`;
 }
 
+// Accounts created before this (midnight US Central, Dec 6 2026) only fire
+// signup_completed through the old mm_signup_pending note, so old users don't all fire at once.
+const SIGNUP_TRACKING_START = Date.parse("2026-12-06T06:00:00Z");
+
 /* ══════════════════════════════════════
    ROOT APP
 ══════════════════════════════════════ */
@@ -2676,16 +2680,32 @@ export default function App() {
 
   // HeyCatch identity: runs when the signed-in user or their plan changes.
   // Email and name are deliberately not sent (pending a privacy policy decision).
+  const signupTrackedFor = useRef(null); // user id already sent signup_completed in this tab
   useEffect(() => {
     const user = session?.user;
     if (!user || profile?.id !== user.id) return;
     analytics.setIdentity(user.id, { plan: profile.plan || "free" }, { signup_date: user.created_at });
+
+    // signup_completed fires once per user, on any device. Two ways to qualify:
+    // the note this browser saved at signup, or a confirmed account created on or
+    // after SIGNUP_TRACKING_START. Both lead to the one trackEvent below, and the
+    // signup_tracked flag saved on the account stops it from ever firing again.
+    let pendingNote = false;
     try {
-      if (localStorage.getItem("mm_signup_pending") === user.id) {
-        localStorage.removeItem("mm_signup_pending");
-        analytics.trackEvent("signup_completed");
-      }
+      pendingNote = localStorage.getItem("mm_signup_pending") === user.id;
+      if (pendingNote) localStorage.removeItem("mm_signup_pending");
     } catch (_) {}
+    const newConfirmed = !!user.email_confirmed_at && Date.parse(user.created_at) >= SIGNUP_TRACKING_START;
+
+    if (user.user_metadata?.signup_tracked === true || signupTrackedFor.current === user.id) return;
+    if (!pendingNote && !newConfirmed) return;
+
+    signupTrackedFor.current = user.id;
+    analytics.trackEvent("signup_completed");
+    // Not awaited: a failed save must never break the app (worst case: one repeat on a later login).
+    supabase.auth.updateUser({ data: { signup_tracked: true } })
+      .then(({ error }) => { if (error) console.warn("signup_tracked save failed:", error.message); })
+      .catch(() => {});
   }, [session?.user?.id, profile?.id, profile?.plan]);
 
   // Quietly re-reads the profile (no login event), e.g. after a send or a payment.
