@@ -152,6 +152,8 @@
 
     .how-lead { font-family: 'Lora', serif; font-size: 15px; color: #5b4a38; line-height: 1.7; margin: -8px 0 20px; }
     .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+    .shot-col { display: flex; flex-direction: column; gap: 14px; }
+    .shots { align-items: start; }
     .shots figure { margin: 0; }
     .shots img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid rgba(197,138,43,0.25); box-shadow: 0 6px 18px rgba(44,30,15,0.18); }
     .shots figcaption { font-size: 13px; color: #5b4a38; text-align: center; margin-top: 8px; }
@@ -391,14 +393,22 @@
       </div>
 
       <div class="shots">
-        <figure>
-          <img src="/screen-characters.webp" alt="The Mystical Messages dashboard with four characters to choose from: Santa Claus, Tooth Fairy, Easter Bunny and the Mystical Messages Network" width="620" height="591" loading="lazy"/>
-          <figcaption>Choose your character</figcaption>
-        </figure>
-        <figure>
-          <img src="/screen-schedule.webp" alt="The scheduling screen asking when the message should arrive on your phone, with a date, a time and quick occasions" width="620" height="935" loading="lazy"/>
-          <figcaption>Pick when it arrives on your phone</figcaption>
-        </figure>
+        <div class="shot-col">
+          <figure>
+            <img src="/screen-characters.webp" alt="The Mystical Messages dashboard with four characters to choose from: Santa Claus, Tooth Fairy, Easter Bunny and the Mystical Messages Network" width="620" height="591" loading="lazy"/>
+            <figcaption>Choose your character</figcaption>
+          </figure>
+          <figure>
+            <img src="/screen-ohcrap.webp" alt="The Oh-Crap!! Buttons: Santa's Watching, Lost Tooth, No Eggs Yet and Wish List Confirmed, each one tap away" width="620" height="384" loading="lazy"/>
+            <figcaption>Forgot? One tap sends the magic</figcaption>
+          </figure>
+        </div>
+        <div class="shot-col">
+          <figure>
+            <img src="/screen-schedule.webp" alt="The scheduling screen asking when the message should arrive on your phone, with a date, a time and quick occasions" width="620" height="935" loading="lazy"/>
+            <figcaption>Pick when it arrives on your phone</figcaption>
+          </figure>
+        </div>
       </div>
     </div>
 
