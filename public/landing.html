@@ -151,9 +151,12 @@
     h2 { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 700; color: #2c1e0f; margin-bottom: 20px; }
 
     .how-lead { font-family: 'Lora', serif; font-size: 15px; color: #5b4a38; line-height: 1.7; margin: -8px 0 20px; }
-    .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+    .shots { display: grid; grid-template-columns: 0.82fr 1fr; gap: 14px; margin-top: 22px; }
     .shot-col { display: flex; flex-direction: column; gap: 14px; }
-    .shots { align-items: start; }
+    .shots { align-items: stretch; }
+    .shot-right { display: flex; flex-direction: column; }
+    .shot-right figure { flex: 1; display: flex; flex-direction: column; }
+    .shot-right img { flex: 1; min-height: 0; object-fit: cover; object-position: top; }
     .shots figure { margin: 0; }
     .shots img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid rgba(197,138,43,0.25); box-shadow: 0 6px 18px rgba(44,30,15,0.18); }
     .shots figcaption { font-size: 13px; color: #5b4a38; text-align: center; margin-top: 8px; }
@@ -399,11 +402,11 @@
             <figcaption>Choose your character</figcaption>
           </figure>
           <figure>
-            <img src="/screen-ohcrap.webp" alt="The Oh-Crap!! Buttons: Santa's Watching, Lost Tooth, No Eggs Yet and Wish List Confirmed, each one tap away" width="620" height="401" loading="lazy"/>
+            <img src="/screen-ohcrap.webp" alt="The Oh-Crap!! Buttons: Santa's Watching, Lost Tooth, No Eggs Yet and Wish List Confirmed, each one tap away" width="620" height="367" loading="lazy"/>
             <figcaption>Forgot? One tap sends the magic</figcaption>
           </figure>
         </div>
-        <div class="shot-col">
+        <div class="shot-col shot-right">
           <figure>
             <img src="/screen-schedule.webp" alt="The scheduling screen asking when the message should arrive on your phone, with a date, a time and quick occasions" width="620" height="935" loading="lazy"/>
             <figcaption>Pick when it arrives on your phone</figcaption>
