@@ -150,6 +150,12 @@
     .how-label { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #c5852a; margin-bottom: 14px; }
     h2 { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 700; color: #2c1e0f; margin-bottom: 20px; }
 
+    .how-lead { font-family: 'Lora', serif; font-size: 15px; color: #5b4a38; line-height: 1.7; margin: -8px 0 20px; }
+    .shots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+    .shots figure { margin: 0; }
+    .shots img { width: 100%; height: auto; display: block; border-radius: 14px; border: 1px solid rgba(197,138,43,0.25); box-shadow: 0 6px 18px rgba(44,30,15,0.18); }
+    .shots figcaption { font-size: 13px; color: #5b4a38; text-align: center; margin-top: 8px; }
+    @media (max-width: 480px) { .shots { gap: 10px; } .shots figcaption { font-size: 12px; } }
     .steps { display: flex; flex-direction: column; gap: 14px; }
     .step { display: flex; align-items: center; gap: 14px; padding: 16px 20px; background: #fff9f0; border-radius: 12px; border: 1px solid rgba(197,138,43,0.12); }
     .step-num { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 700; color: #c5852a; line-height: 1; flex-shrink: 0; width: 20px; text-align: center; }
@@ -276,7 +282,7 @@
     </div>
     <div class="hero">
       <div class="hero-copy">
-        <h1>✨ Magic, delivered right to your phone.</h1>
+        <h1>✨ Parents, magic delivered right to your phone.</h1>
 
         <p class="subhead">
           Mystical Messages is a parent-controlled text message service. It lets parents summon personalized texts from Santa, the Tooth Fairy, the Easter Bunny,
@@ -286,7 +292,7 @@
         <p class="body-text">
           Sign up, choose your character, and schedule a message for any moment — a bedtime surprise from Santa,
           a celebration text after a lost tooth, or a sprinkle of extra magic on a hard day. Every message lands
-          on your phone, so you decide exactly what your child sees and when the magic happens.
+          on your phone, so you decide exactly what your child sees and when the magic happens. No scrambling at midnight: pick a message or write your own.
         </p>
 
         <p class="see-pricing"><a href="/pricing">See plans and pricing →</a> <span>Plans from $1.99 a month</span></p>
@@ -364,6 +370,7 @@
       </div>
       <div class="how-label">How it works</div>
       <h2>Three steps to magic</h2>
+      <p class="how-lead">Be the parent who never misses the magic.</p>
 
       <div class="steps">
         <div class="step">
@@ -381,6 +388,17 @@
           <div class="step-badge badge-soft" aria-hidden="true">✨</div>
           <div class="step-text">Schedule a message in advance — or, on Standard and up, tap the <strong>Oh-Crap!! Button</strong> for instant magic when you need backup fast</div>
         </div>
+      </div>
+
+      <div class="shots">
+        <figure>
+          <img src="/screen-characters.webp" alt="The Mystical Messages dashboard with four characters to choose from: Santa Claus, Tooth Fairy, Easter Bunny and the Mystical Messages Network" width="620" height="591" loading="lazy"/>
+          <figcaption>Choose your character</figcaption>
+        </figure>
+        <figure>
+          <img src="/screen-schedule.webp" alt="The scheduling screen asking when the message should arrive on your phone, with a date, a time and quick occasions" width="620" height="935" loading="lazy"/>
+          <figcaption>Pick when it arrives on your phone</figcaption>
+        </figure>
       </div>
     </div>
 
