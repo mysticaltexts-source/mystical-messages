@@ -104,6 +104,25 @@ function isBasicPlan(profile) {
 /* Format a message date safely. Falls back from the primary timestamp to a
    secondary (e.g. created_at), and shows a dash rather than an epoch date if
    both are null/invalid. */
+/* Today's date as YYYY-MM-DD in the phone's own time zone. (toISOString() uses
+   UTC, which is already "tomorrow" in the evening for US time zones.) */
+function localDateStr(d = new Date()) {
+  const pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/* Fills {child} in a quick template. With no child name, the name is dropped
+   cleanly ("Ho ho ho! ...") instead of inserting the word "there". */
+function fillChild(t, name) {
+  if (name) return t.split("{child}").join(name);
+  return t
+    .replace(/^\{child\}, (\w)/, (m, c) => c.toUpperCase())
+    .replace(/, \{child\} —/g, " —")
+    .replace(/, \{child\}(?=[!.])/g, "")
+    .replace(/ \{child\}(?=!)/g, "")
+    .replace(/\{child\}/g, "");
+}
+
 function safeDate(primary, fallback, fmt = d => d.toLocaleDateString()) {
   for (const v of [primary, fallback]) {
     if (v) { const d = new Date(v); if (!isNaN(d.getTime())) return fmt(d); }
@@ -1529,10 +1548,10 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
                 <div style={{ fontSize:12, color:T.muted, marginBottom:8, fontWeight:500 }}>Quick templates:</div>
                 <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                   {getTemplates(activeChar.slug).map((t,i) => (
-                    <button key={i} onClick={() => setMsgText(t.replace("{child}", selectedChild?.name || "there"))} style={{
+                    <button key={i} onClick={() => setMsgText(fillChild(t, selectedChild?.name))} style={{
                       fontSize:12, padding:"6px 12px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)",
                       background:T.parchment, color:T.body, cursor:"pointer",
-                    }}>{t.replace("{child}", selectedChild?.name || "there").slice(0,40)}…</button>
+                    }}>{fillChild(t, selectedChild?.name).slice(0,40)}…</button>
                   ))}
                 </div>
               </div>
@@ -2494,7 +2513,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               <div style={{ fontSize:12, color:"rgba(244,238,226,0.6)", fontWeight:500, marginBottom:8 }}>Quick templates:</div>
               <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
                 {getTemplates(selectedChar.slug).map((t,i) => (
-                  <button key={i} onClick={() => setMsgText(t.replace("{child}", selectedChild?.name||"there"))} style={{ fontSize:12, padding:"6px 12px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)", background:T.parchment, color:T.body, cursor:"pointer" }}>{t.replace("{child}",selectedChild?.name||"there").slice(0,38)}…</button>
+                  <button key={i} onClick={() => setMsgText(fillChild(t, selectedChild?.name))} style={{ fontSize:12, padding:"6px 12px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)", background:T.parchment, color:T.body, cursor:"pointer" }}>{fillChild(t, selectedChild?.name).slice(0,38)}…</button>
                 ))}
               </div>
             </div>
@@ -2515,7 +2534,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
                 <div>
                   <label style={{ fontSize:13, fontWeight:500, color:T.body, display:"block", marginBottom:6 }}>Date</label>
-                  <input type="date" value={schedDate} onChange={e => setSchedDate(e.target.value)} min={new Date().toISOString().split("T")[0]}
+                  <input type="date" value={schedDate} onChange={e => setSchedDate(e.target.value)} min={localDateStr()}
                     style={{ width:"100%", padding:"11px 13px", borderRadius:8, fontSize:14, border:"1.5px solid rgba(201,147,58,0.2)", background:T.parchment, color:T.ink, outline:"none" }}/>
                 </div>
                 <div>
@@ -2527,7 +2546,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               <div style={{ marginTop:16 }}>
                 <div style={{ fontSize:12, color:T.muted, fontWeight:500, marginBottom:8 }}>Quick occasions:</div>
                 <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                  {[{ label:"🎄 Christmas Eve", date:"2026-12-24", time:"20:00" },{ label:"🎁 Dec 1st", date:"2026-12-01", time:"06:00" },{ label:"🥚 Easter", date:"2027-04-04", time:"07:30" },{ label:"🌙 Tonight", date:new Date().toISOString().split("T")[0], time:"20:00" },].map(s => (
+                  {[{ label:"🎄 Christmas Eve", date:"2026-12-24", time:"20:00" },{ label:"🥚 Easter", date:"2027-04-04", time:"07:30" },{ label:"🌙 Tonight", date:localDateStr(), time:"20:00" },].map(s => (
                     <button key={s.label} onClick={() => { setSchedDate(s.date); setSchedTime(s.time); }} style={{ fontSize:12, padding:"6px 13px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)", background:T.parchment, color:T.body, cursor:"pointer" }}>{s.label}</button>
                   ))}
                 </div>
@@ -2538,7 +2557,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 <EmojiBadge emoji={selectedChar?.emoji} size={38}/>
                 <div>
                   <div style={{ fontSize:13, fontWeight:600, color:T.ink }}>{selectedChar?.name} → Your phone</div>
-                  <div style={{ fontSize:12, color:T.muted }}>Scheduled for {new Date(schedDate).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} at {schedTime}</div>
+                  <div style={{ fontSize:12, color:T.muted }}>Scheduled for {new Date(`${schedDate}T12:00:00`).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} at {schedTime}</div>
                 </div>
               </div>
             )}
