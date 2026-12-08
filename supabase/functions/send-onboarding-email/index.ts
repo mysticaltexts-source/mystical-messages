@@ -1,9 +1,27 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const RESEND_API_KEY  = Deno.env.get("RESEND_API_KEY");
 const APP_URL         = "https://mysticaltexts.com";
 const SUPPORT_EMAIL   = "hello@mysticaltexts.com";
 const FACEBOOK_GROUP  = "https://www.facebook.com/share/g/1JA1xM9zaT/?mibextid=wwXIfr";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// Names are typed by users, so make them safe to place inside the email HTML.
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
 
 const divider = `<div style="height:1px;background:rgba(201,147,58,0.15);margin:0 0 28px;"></div>`;
 
@@ -176,7 +194,7 @@ function buildEmail(firstName: string, referralLink: string): string {
           <span style="font-family:'Arial',sans-serif;font-size:19px;font-weight:bold;color:#fdf8f0;vertical-align:middle;">Share the magic — earn rewards</span>
         </div>
         <p style="font-size:14px;color:rgba(255,255,255,0.72);line-height:1.8;margin:0 0 14px;padding-left:42px;">
-          Give a friend an extended free trial. When they subscribe, you get a free month. Your personal link:
+          Share your link with a friend. When they subscribe to a plan, you get a free month. Your personal link:
         </p>
         <div style="background:#4a3728;border-radius:14px;padding:18px 20px;margin-bottom:16px;border:1px solid rgba(201,147,58,0.25);">
           <div style="font-family:'Arial',sans-serif;font-size:11px;color:rgba(255,255,255,0.45);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em;">Your referral link</div>
@@ -220,14 +238,27 @@ function buildEmail(firstName: string, referralLink: string): string {
 }
 
 serve(async (req) => {
-  try {
-    const { first_name, email, referral_link } = await req.json();
-    if (!email) return new Response(JSON.stringify({ error: "email required" }), { status: 400 });
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-    const name = first_name || email.split("@")[0];
-    // referral_link is a placeholder until the referral system is built;
-    // once referral_code exists on profiles, pass mysticaltexts.com/?ref=CODE here
-    const link = referral_link || `${APP_URL}/?ref=COMING_SOON`;
+  try {
+    // Only email the signed-in person, at their own account address.
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } },
+    );
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.email) return json({ error: "Unauthorized" }, 401);
+    const email = user.email;
+    const { first_name } = await req.json();
+    const name = escapeHtml(String(first_name || email.split("@")[0]).slice(0, 80));
+
+    // Each account can read its own profile row, which holds its referral code.
+    const { data: profile } = await supabase
+      .from("profiles").select("referral_code").eq("id", user.id).single();
+    const link = profile?.referral_code
+      ? `${APP_URL}/login?signup=1&ref=${profile.referral_code}`
+      : APP_URL;
 
     const html = buildEmail(name, link);
 
@@ -246,11 +277,10 @@ serve(async (req) => {
     });
 
     const data = await res.json();
-    return new Response(JSON.stringify(data), {
-      headers: { "Content-Type": "application/json" },
-      status: res.ok ? 200 : 400,
-    });
+    if (!res.ok) console.error("Resend error:", res.status, JSON.stringify(data));
+    return json(data, res.ok ? 200 : 400);
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    console.error("email error:", err);
+    return json({ error: err.message }, 500);
   }
 });

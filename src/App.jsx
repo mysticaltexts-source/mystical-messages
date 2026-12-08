@@ -34,6 +34,14 @@ function getAttribution() {
   return out;
 }
 
+// A referral code from a ?ref= link, from the address bar or saved earlier.
+function getReferral() {
+  try {
+    const code = new URLSearchParams(window.location.search).get("ref") || localStorage.getItem("mm_ref_code");
+    return code ? { ref_code: code.trim().toUpperCase().slice(0, 32) } : {};
+  } catch (_) { return {}; }
+}
+
 /* ─── MESSAGE SCREENING ─── */
 const FLAGGED_TERMS = [
   // Profanity
@@ -795,7 +803,7 @@ function AuthScreen({ onGoToAbout, onGoToTerms, onGoToPrivacy }) {
         const { data, error } = await supabase.auth.signUp({
           email: form.email,
           password: form.password,
-          options: { data: { ...getAttribution(), full_name: form.name } },
+          options: { data: { ...getAttribution(), ...getReferral(), full_name: form.name } },
         });
         if (error) throw error;
         // Remembered so signup_completed is sent once a real session exists (after email confirmation).
@@ -965,7 +973,7 @@ function SetupScreen({ user, onComplete, onGoToTerms, onGoToPrivacy }) {
       if (profileError) throw profileError;
 
       // ── Record referral if a ?ref= code was captured at landing ──
-      const storedRef = localStorage.getItem("mm_ref_code");
+      const storedRef = localStorage.getItem("mm_ref_code") || user.user_metadata?.ref_code;
       if (storedRef) {
         try {
           const { data: referrerId, error: lookupError } = await supabase
@@ -2813,6 +2821,7 @@ export default function App() {
       });
       if (error) throw error;
       if (result === "invalid")   { setCodeError("That code doesn't look right — double-check and try again."); return; }
+      if (result === "already_used") { setCodeError("Your account has already used an invite code. It's one per account."); return; }
       if (result === "exhausted") { setCodeError("That code has already been fully redeemed. Reach out if you think this is a mistake."); return; }
       if (result === "expired")   { setCodeError("That code has expired. Reach out if you need a fresh one."); return; }
       const firstName = (profile?.full_name || session?.user?.email || "").split(" ")[0];

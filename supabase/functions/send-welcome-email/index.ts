@@ -1,13 +1,51 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 
 const LOGIN_URL = "https://mysticaltexts.com";
 const SUPPORT_EMAIL = "hello@mysticaltexts.com";
 
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// Names are typed by users, so make them safe to place inside the email HTML.
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+
   try {
-    const { first_name, email } = await req.json();
+    // Only email the signed-in person, at their own account address.
+    const supabase = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_ANON_KEY")!,
+      { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } },
+    );
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user?.email) return json({ error: "Unauthorized" }, 401);
+    const email = user.email;
+    const { first_name } = await req.json();
+    const name = escapeHtml(String(first_name || email.split("@")[0]).slice(0, 80));
+
+    const { data: profile } = await supabase
+      .from("profiles").select("trial_ends_at").eq("id", user.id).single();
+    const until = profile?.trial_ends_at
+      ? ` through <strong>${new Date(profile.trial_ends_at).toLocaleDateString("en-US", {
+          month: "long", day: "numeric", year: "numeric", timeZone: "America/Chicago",
+        })}</strong>`
+      : "";
 
     const html = `
       <div style="font-family:'Georgia',serif;max-width:580px;margin:0 auto;padding:40px 24px;background:#fdf8f0;color:#3d3530;">
@@ -17,15 +55,15 @@ serve(async (req) => {
           <div style="font-size:13px;color:#7a6e66;letter-spacing:0.05em;">mysticaltexts.com</div>
         </div>
 
-        <p style="font-size:16px;line-height:1.8;">Hey ${first_name},</p>
+        <p style="font-size:16px;line-height:1.8;">Hey ${name},</p>
 
         <p style="font-size:15px;line-height:1.8;">
-          Welcome to Mystical Messages — you're one of a small group of people with early access,
+          Welcome to Mystical Messages — your invite code worked,
           and we're genuinely glad you're here.
         </p>
 
         <p style="font-size:15px;line-height:1.8;">
-          Your account is set up with <strong>Standard access</strong>, which means you've got the full toolkit:
+          You have free <strong>Standard access</strong>${until}, which means you've got the full toolkit:
         </p>
 
         <ul style="font-size:15px;line-height:2;padding-left:20px;">
@@ -93,11 +131,10 @@ serve(async (req) => {
     });
 
     const data = await res.json();
-    return new Response(JSON.stringify(data), {
-      headers: { "Content-Type": "application/json" },
-      status: res.ok ? 200 : 400,
-    });
+    if (!res.ok) console.error("Resend error:", res.status, JSON.stringify(data));
+    return json(data, res.ok ? 200 : 400);
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    console.error("email error:", err);
+    return json({ error: err.message }, 500);
   }
 });

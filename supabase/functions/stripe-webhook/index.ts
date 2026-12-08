@@ -16,6 +16,70 @@ const PRICE_TO_PLAN: Record<string, string> = {
   "price_1Tm2BMJwbJqhqSCz9PyI2d8x": "premium",
 };
 
+const STRIPE_SECRET_KEY = Deno.env.get("STRIPE_SECRET_KEY")!;
+
+// A referral reward is one month of the referrer's current plan, in cents.
+const MONTHLY_CENTS: Record<string, number> = { basic: 199, standard: 499, premium: 999 };
+
+// Give a referrer one free month (Stripe account credit) for each qualified
+// referral. If they are not paying yet, the referrals stay "qualified" (banked)
+// and are paid out when they subscribe.
+async function rewardReferrer(supabase: ReturnType<typeof createClient>, referrerId: string) {
+  const { data: referrer } = await supabase
+    .from("profiles")
+    .select("plan, stripe_customer_id, stripe_subscription_id")
+    .eq("id", referrerId)
+    .single();
+  const cents = MONTHLY_CENTS[referrer?.plan ?? ""];
+  if (!cents || !referrer?.stripe_customer_id || !referrer?.stripe_subscription_id) return;
+
+  const { data: waiting, error } = await supabase
+    .from("referrals").select("id")
+    .eq("referrer_id", referrerId).eq("status", "qualified");
+  if (error) return console.error("referral lookup error:", error.message);
+
+  for (const { id } of waiting ?? []) {
+    // Claim the referral first, so two events can never pay it twice.
+    const { data: claimed } = await supabase
+      .from("referrals")
+      .update({ status: "rewarded", rewarded_at: new Date().toISOString() })
+      .eq("id", id).eq("status", "qualified")
+      .select("id");
+    if (!claimed?.length) continue;
+
+    let failure = "";
+    try {
+      const res = await fetch(
+        `https://api.stripe.com/v1/customers/${referrer.stripe_customer_id}/balance_transactions`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${STRIPE_SECRET_KEY}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          // A negative amount is a credit toward their next invoice.
+          body: new URLSearchParams({
+            amount: String(-cents),
+            currency: "usd",
+            description: "Referral reward: one free month",
+            "metadata[referral_id]": id,
+          }),
+        },
+      );
+      if (!res.ok) failure = await res.text();
+    } catch (err) {
+      failure = String(err);
+    }
+
+    if (failure) {
+      console.error("referral credit failed:", id, failure);
+      await supabase.from("referrals").update({ status: "qualified", rewarded_at: null }).eq("id", id);
+    } else {
+      console.log(`Referral ${id} rewarded to ${referrerId}`);
+    }
+  }
+}
+
 // HeyCatch business events. Any failure or slowness here is swallowed.
 // When `identity` is given, the user's person properties are updated first.
 async function track(
@@ -159,16 +223,23 @@ serve(async (req) => {
           }
         }
 
-        // Qualify any pending referral for this user on first payment.
-        // .eq("status", "pending") makes this idempotent on webhook retries.
-        const { error: referralError } = await supabase
-          .from("referrals")
-          .update({ status: "qualified", qualified_at: new Date().toISOString() })
-          .eq("referred_id", userId)
-          .eq("status", "pending");
+        // Referrals count only when the friend pays for a plan (not a $0.99 single message).
+        if (planName !== "trial" && session.payment_status === "paid") {
+          // .eq("status", "pending") makes this idempotent on webhook retries.
+          const { error: referralError } = await supabase
+            .from("referrals")
+            .update({ status: "qualified", qualified_at: new Date().toISOString() })
+            .eq("referred_id", userId)
+            .eq("status", "pending");
+          if (referralError) console.error("referral qualification error:", referralError.message);
 
-        if (referralError) console.error("referral qualification error:", referralError.message);
-        else console.log(`Referral qualified for user ${userId}`);
+          const { data: referral } = await supabase
+            .from("referrals").select("referrer_id").eq("referred_id", userId).maybeSingle();
+          if (referral?.referrer_id) await rewardReferrer(supabase, referral.referrer_id);
+
+          // This user may have banked rewards from before they subscribed.
+          await rewardReferrer(supabase, userId);
+        }
 
         break;
       }
