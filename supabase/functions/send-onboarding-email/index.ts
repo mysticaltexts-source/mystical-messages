@@ -72,7 +72,7 @@ function buildEmail(firstName: string, referralLink: string): string {
             </tr></table>
           </div>
         </div>
-        <a href="${APP_URL}" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
+        <a href="${APP_URL}/login?go=dashboard" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
           Send a free message →
         </a>
       </div>
@@ -123,7 +123,7 @@ function buildEmail(firstName: string, referralLink: string): string {
             </table>
           </div>
         </div>
-        <a href="${APP_URL}" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
+        <a href="${APP_URL}/login?go=schedule" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
           Schedule a message →
         </a>
       </div>
@@ -146,7 +146,7 @@ function buildEmail(firstName: string, referralLink: string): string {
             <a href="mailto:${SUPPORT_EMAIL}" style="font-family:'Arial',sans-serif;font-size:13px;color:#c9933a;text-decoration:none;">${SUPPORT_EMAIL}</a>
           </div>
         </div>
-        <a href="${APP_URL}" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
+        <a href="${APP_URL}/login?go=account" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
           Check my settings →
         </a>
       </div>
@@ -180,7 +180,7 @@ function buildEmail(firstName: string, referralLink: string): string {
             </td>
           </tr></table>
         </div>
-        <a href="${APP_URL}" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
+        <a href="${APP_URL}/login?go=billing" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
           See all plans →
         </a>
       </div>
@@ -200,9 +200,7 @@ function buildEmail(firstName: string, referralLink: string): string {
           <div style="font-family:'Arial',sans-serif;font-size:11px;color:rgba(255,255,255,0.45);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.08em;">Your referral link</div>
           <div style="font-family:'Arial',sans-serif;font-size:13px;color:#e8b96a;word-break:break-all;">${referralLink}</div>
         </div>
-        <a href="${referralLink}" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:14px;font-weight:bold;padding:11px 26px;border-radius:8px;text-decoration:none;">
-          Share the magic →
-        </a>
+        <p style="font-size:13px;color:rgba(255,255,255,0.72);margin:0;">Press and hold to copy, then send to a friend.</p>
       </div>
 
     </div>
@@ -214,7 +212,7 @@ function buildEmail(firstName: string, referralLink: string): string {
       <p style="font-size:14px;color:rgba(255,255,255,0.65);line-height:1.8;margin:0 0 22px;">
         The stage is set. Your kids are waiting.<br/>Go make some memories.
       </p>
-      <a href="${APP_URL}" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:15px;font-weight:bold;padding:14px 40px;border-radius:8px;text-decoration:none;letter-spacing:0.02em;">
+      <a href="${APP_URL}/login" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:15px;font-weight:bold;padding:14px 40px;border-radius:8px;text-decoration:none;letter-spacing:0.02em;">
         Log In &amp; Make Magic ✨
       </a>
     </div>

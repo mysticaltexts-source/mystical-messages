@@ -32,7 +32,7 @@ function buildEmail(firstName: string): string {
         Keep the wonder going by choosing a plan — from <strong style="color:#e8b96a;">$1.99/mo</strong>, or send a single message for <strong style="color:#e8b96a;">$0.99</strong>. Cancel anytime.
       </p>
       <div style="text-align:center;">
-        <a href="${APP_URL}" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:15px;font-weight:bold;padding:14px 40px;border-radius:8px;text-decoration:none;">Choose your plan →</a>
+        <a href="${APP_URL}/login?go=billing" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:15px;font-weight:bold;padding:14px 40px;border-radius:8px;text-decoration:none;">Choose your plan →</a>
       </div>
     </div>
     <div style="background:#132233;padding:28px 32px;text-align:center;border-top:1px solid rgba(201,147,58,0.15);">

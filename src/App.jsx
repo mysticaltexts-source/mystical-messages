@@ -1111,6 +1111,14 @@ if (typeof window !== "undefined") {
   }
 }
 
+// Email buttons open a particular screen with /login?go=NAME. A logged-out
+// visitor logs in first and then lands there.
+let _goTarget = null;
+if (typeof window !== "undefined") {
+  const _go = new URLSearchParams(window.location.search).get("go");
+  if (["dashboard", "schedule", "account", "billing"].includes(_go)) _goTarget = _go;
+}
+
 const OH_CRAP_DEFAULTS = [
   { id:"santa_watching",  emoji:"🎅", label:"Santa's Watching", sub:"Instant naughty/nice check", charSlug:"santa" },
   { id:"tooth_emergency", emoji:"🦷", label:"Lost Tooth!!!", sub:"Her flight path’s jammed — landing tomorrow night", charSlug:"tooth_fairy" },
@@ -2766,7 +2774,9 @@ export default function App() {
     } else if (data?.is_suspended) {
       setScreen("suspended");
     } else {
-      setScreen("dashboard");
+      setScreen(_goTarget || "dashboard");
+      // Loading can run twice at startup, so forget the target a little later.
+      if (_goTarget) setTimeout(() => { _goTarget = null; }, 5000);
       if (!localStorage.getItem("mm_sms_consent_v1")) {
         setShowConsentOverlay(true);
       }

@@ -3,7 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
 
-const LOGIN_URL = "https://mysticaltexts.com";
+const SITE_URL = "https://mysticaltexts.com";
+const LOGIN_URL = `${SITE_URL}/login`;
 const SUPPORT_EMAIL = "hello@mysticaltexts.com";
 
 const corsHeaders = {
@@ -97,7 +98,7 @@ serve(async (req) => {
         <p style="font-size:15px;line-height:1.8;">Hit reply anytime — we read every message.</p>
 
         <div style="text-align:center;margin:32px 0;">
-          <a href="${LOGIN_URL}" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:15px;font-weight:bold;padding:14px 36px;border-radius:8px;text-decoration:none;letter-spacing:0.02em;">
+          <a href="${LOGIN_URL}?go=account" style="display:inline-block;background:#c9933a;color:#0d1b2a;font-family:'Arial',sans-serif;font-size:15px;font-weight:bold;padding:14px 36px;border-radius:8px;text-decoration:none;letter-spacing:0.02em;">
             Go to My Account →
           </a>
         </div>
@@ -110,7 +111,7 @@ serve(async (req) => {
         <div style="border-top:1px solid rgba(201,147,58,0.2);margin-top:40px;padding-top:20px;text-align:center;">
           <p style="font-size:12px;color:#7a6e66;margin:0 0 6px;">Questions? We're always here.</p>
           <a href="mailto:${SUPPORT_EMAIL}" style="color:#c9933a;font-size:13px;text-decoration:none;">${SUPPORT_EMAIL}</a>
-          <p style="font-size:11px;color:#b0a89e;margin:12px 0 0;">Mystical Texts LLC · <a href="${LOGIN_URL}" style="color:#b0a89e;">${LOGIN_URL}</a></p>
+          <p style="font-size:11px;color:#b0a89e;margin:12px 0 0;">Mystical Texts LLC · <a href="${SITE_URL}" style="color:#b0a89e;">${SITE_URL}</a></p>
         </div>
 
       </div>
