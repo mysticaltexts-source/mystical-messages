@@ -105,7 +105,7 @@ serve(async (req) => {
 
         <p style="font-size:15px;line-height:1.8;margin-top:32px;">
           ✨ Welcome to the magic.<br/>
-          <span style="color:#7a6e66;">— The Mystical Messages team</span>
+          <span style="color:#7a6e66;">— Melissa Hipp, Founder of Mystical Messages</span>
         </p>
 
         <div style="border-top:1px solid rgba(201,147,58,0.2);margin-top:40px;padding-top:20px;text-align:center;">
