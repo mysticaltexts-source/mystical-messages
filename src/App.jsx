@@ -1018,6 +1018,7 @@ function SetupScreen({ user, onComplete, onGoToTerms, onGoToPrivacy }) {
         first_name: firstName,
         email: user.email,
       }).catch(() => {});
+      analytics.trackEvent("setup_completed"); // HeyCatch funnel: phone (and first child) saved
       onComplete();
     } catch (err) {
       setError(err.message);
@@ -1337,6 +1338,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
         });
       }
       logEvent(session.user.id, "message_sent", { character: char.slug, is_ohcrap: true, flagged: !!flagReason });
+      analytics.trackEvent("message_sent", { character: char.slug, oh_crap: true }); // HeyCatch funnel
       setToast(TEST_MODE ? `[TEST] ${btn.emoji} ${btn.label} — no SMS sent` : `${btn.emoji} ${btn.label} message sent to your phone!`);
       setOhCrapConfirm(null); // close the confirm overlay on success (error path leaves it open to retry)
       localStorage.setItem("mm_pending_share", "true");
@@ -1367,6 +1369,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
         .eq("parent_id", session.user.id).eq("body", msgText).eq("status", "sent").is("is_ohcrap", false)
         .order("created_at", { ascending: false }).limit(1);
       logEvent(session.user.id, "message_sent", { character: activeChar.slug, is_ohcrap: false, flagged: !!flagReason });
+      analytics.trackEvent("message_sent", { character: activeChar.slug, oh_crap: false }); // HeyCatch funnel
       setToast(TEST_MODE ? `[TEST] ${activeChar.emoji} Message simulated — no SMS sent` : `${activeChar.emoji} Message sent to your phone!`);
       setMsgText(""); setComposing(false); setActiveChar(null);
       localStorage.setItem("mm_pending_share", "true");
@@ -1884,6 +1887,7 @@ function BillingScreen({ profile, session, onBack, onRedeemCode, menuItems }) {
   async function checkout(planId) {
     setLoadingPlan(planId);
     const priceKey = planId === "trial" ? "trial" : `${planId}_${billingCycle}`;
+    analytics.trackEvent("upgrade_clicked", { plan: planId }); // HeyCatch funnel: tapped a plan
     try {
       const { url } = await callFunction("create-checkout-session", {
         price_id: STRIPE_PRICES[priceKey],
@@ -2445,6 +2449,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
         flagged_reason: flagReason || null,
       });
       logEvent(session.user.id, "message_scheduled", { character_id: selectedChar.id, flagged: !!flagReason });
+      analytics.trackEvent("message_scheduled", { character: selectedChar.slug }); // HeyCatch funnel
       setToast(`📅 Scheduled for ${new Date(scheduledFor).toLocaleDateString()} at ${schedTime}!`);
       setStep(1); setSelectedChar(null); setMsgText(""); setSchedDate("");
       loadData();
