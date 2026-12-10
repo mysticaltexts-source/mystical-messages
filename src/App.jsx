@@ -1593,6 +1593,26 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
             </div>
           )}
         </div>
+
+        {/* Schedule CTA — only for plans that can schedule (not $0.99-credit-only accounts) */}
+        {plan !== "free" && (
+          <div className="fade-up-2 sched-cta" style={{ position:"relative", overflow:"hidden", marginBottom:36, padding:"22px 18px", textAlign:"center", background:"rgba(201,147,58,0.14)", border:`2px solid ${T.goldLight}`, borderRadius:16, boxShadow:"0 8px 24px rgba(0,0,0,0.3)" }}>
+            <style>{`
+              .sched-sweep { position:absolute; top:0; bottom:0; left:0; width:40%; pointer-events:none; background:linear-gradient(105deg, transparent, rgba(255,232,170,0.28), transparent); transform:translateX(-120%); animation:schedSweep 3.8s ease-in-out infinite; }
+              .sched-spark { position:absolute; color:#f3d98f; pointer-events:none; animation:schedTwinkle 2.4s ease-in-out infinite; }
+              @keyframes schedSweep { 0% { transform:translateX(-120%); } 55%, 100% { transform:translateX(270%); } }
+              @keyframes schedTwinkle { 0%, 100% { opacity:0.2; transform:scale(0.7); } 50% { opacity:1; transform:scale(1.15); } }
+              @media (prefers-reduced-motion: reduce) { .sched-sweep { display:none; } .sched-spark { animation:none; } }
+            `}</style>
+            <span className="sched-sweep" aria-hidden="true"/>
+            <span className="sched-spark" aria-hidden="true" style={{ top:10, left:16, fontSize:16 }}>✦</span>
+            <span className="sched-spark" aria-hidden="true" style={{ top:16, right:20, fontSize:11, animationDelay:"0.8s" }}>✦</span>
+            <span className="sched-spark" aria-hidden="true" style={{ bottom:14, left:30, fontSize:11, animationDelay:"1.4s" }}>✦</span>
+            <span className="sched-spark" aria-hidden="true" style={{ bottom:10, right:16, fontSize:15, animationDelay:"0.4s" }}>✦</span>
+            <h3 style={{ fontFamily:"'Playfair Display', serif", fontSize:19, fontWeight:700, color:T.warmWhite, marginBottom:12 }}>Need the magic later?</h3>
+            <Btn onClick={onGoToSchedule}>📅 Schedule now</Btn>
+          </div>
+        )}
         </>)}
 
         <div className="fade-up-3">
