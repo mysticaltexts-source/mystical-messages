@@ -247,13 +247,13 @@ function MagicShareModal({ variant, onShare, onDismiss }) {
         </h2>
         <p style={{ fontSize:15, color:T.body, lineHeight:1.8, fontFamily:"'Lora',serif", marginBottom:28 }}>
           {isMoment
-            ? "Your child's eyes lit up. That moment is pure gold. Share it with parents who get it — join our community and see the wonder unfold."
-            : "Families in our community are sharing their most magical moments — tooth losses at midnight, surprise visits from Santa, pure joy captured. See what other parents are celebrating."
+            ? "Your child's eyes lit up. How did it go? An honest review helps other parents decide, and helps me make the magic better."
+            : "Got a minute? Tell other parents how the magic went. Good or not so good, an honest review helps them decide, and I read every one myself."
           }
         </p>
         <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
           <Btn onClick={onShare} style={{ width:"100%", justifyContent:"center" }}>
-            ✦ {isMoment ? "Share This Moment" : "See the Magic"}
+            ✦ Leave an honest review
           </Btn>
           <button onClick={onDismiss} style={{ background:"none", border:"none", color:T.muted, fontSize:14, cursor:"pointer", padding:"6px 0", fontFamily:"'DM Sans',sans-serif" }}>
             {isMoment ? "Maybe later" : "Not now"}
@@ -736,7 +736,7 @@ function PrivacyScreen({ onBack, menuItems }) {
           {section("2. How We Use Your Information", "Your phone number is used solely to deliver SMS messages from fictional characters that you initiate. Your email is used for account authentication and service communications. Child profile information is used only to personalise message content at your direction.")}
           {section("3. SMS Messaging", "By providing your phone number and checking the consent box during signup, you agree to receive recurring automated text messages from Mystical Messages. Message and data rates may apply. Message frequency varies based on your usage. You may opt out at any time by replying STOP to any message or canceling your account.")}
           {section("4. Message Screening & Content Policy", "All messages composed through Mystical Messages are subject to automated and manual review to ensure they are appropriate for a family audience. Messages that contain content deemed inappropriate, harmful, or unsuitable for children will be flagged. Flagged accounts are subject to suspension pending review, and repeated or serious violations may result in permanent loss of access to Mystical Messages and all associated services.")}
-          {section("5. Data Sharing", "We do not sell or share your personal information with third parties for marketing purposes. We share data only as necessary to operate the service — including Twilio (SMS delivery), Stripe (payment processing), and Supabase (database and authentication) — all of whom are bound by their own privacy policies. We also use HeyCatch, an analytics service, to understand how our website and app are used. HeyCatch uses cookies or similar browser storage and receives information such as pages visited, clicks, device and browser details, IP address and, for signed-in users, an account ID, plan type, signup date and purchase or subscription events. Our setup is designed not to send HeyCatch your name, email address, phone number, child profile information or message content, and text inside the app is hidden from it.")}
+          {section("5. Data Sharing", "We do not sell or share your personal information with third parties for marketing purposes. We share data only as necessary to operate the service — including Twilio (SMS delivery), Stripe (payment processing), and Supabase (database and authentication) — all of whom are bound by their own privacy policies. We also use HeyCatch, an analytics service, to understand how our website and app are used. HeyCatch uses cookies or similar browser storage and receives information such as pages visited, clicks, device and browser details, IP address and, for signed-in users, an account ID, plan type, signup date and purchase or subscription events. Our setup is designed not to send HeyCatch your name, email address, phone number, child profile information or message content, and text inside the app is hidden from it. If you leave a review, we store your rating, review text and optional display name. We only publish a review after we approve it and only if you said we could share it.")}
           {section("6. Data Retention", "Your data is retained for as long as your account is active. You may request deletion of your account and associated data at any time by contacting us at hello@mysticaltexts.com.")}
           {section("7. Security", "We use industry-standard security measures to protect your information. However, no method of transmission over the internet is completely secure, and we cannot guarantee absolute security.")}
           {section("8. Children's Privacy", "Mystical Messages is intended for use by adults (18+) on behalf of their children. We do not knowingly collect personal information directly from children under 13.")}
@@ -1097,6 +1097,8 @@ function SetupScreen({ user, onComplete, onGoToTerms, onGoToPrivacy }) {
 
 // Prevents the community modal from re-appearing if DashboardScreen re-mounts within the same session
 let _communityModalShownThisSession = false;
+// Set to "true" once this browser has sent a review; both review pop-ups then stop showing.
+const reviewAlreadyDone = () => localStorage.getItem("mm_review_done") === "true";
 
 // Signup intent from the landing "Start the Magic" CTA (/login?signup=1).
 // Consumed once by the first AuthScreen mount; the param is stripped so
@@ -1179,7 +1181,7 @@ function OhCrapConfirmOverlay({ btn, childName, sending, onSend, onCreateOwn, on
   );
 }
 
-function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoToSchedule, onGoToProfiles, onGoToAbout, onGoToTerms, onGoToPrivacy, onGoToAccount, onLogout, onProfileUpdated }) {
+function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoToSchedule, onGoToProfiles, onGoToAbout, onGoToTerms, onGoToPrivacy, onGoToAccount, onGoToReview, onLogout, onProfileUpdated }) {
   const [characters, setCharacters] = useState([]);
   const [children, setChildren]     = useState([]);
   const [recentMessages, setRecentMessages] = useState([]);
@@ -1213,7 +1215,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
 
   useEffect(() => {
     loadData();
-    if (!_communityModalShownThisSession && localStorage.getItem("mm_pending_share") === "true") {
+    if (!_communityModalShownThisSession && !reviewAlreadyDone() && localStorage.getItem("mm_pending_share") === "true") {
       _communityModalShownThisSession = true;
       localStorage.removeItem("mm_pending_share");
       setShowCommunityModal(true);
@@ -1252,11 +1254,13 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
     setTotalMessages(count ?? 0);
   }
 
-  function handleShareMoment() {
+  // Either pop-up's "Leave an honest review" button: close it and open the review screen.
+  function handleReviewTap(popup) {
+    analytics.trackEvent("review_prompt_tapped", { popup }); // HeyCatch: only which pop-up, nothing personal
     localStorage.removeItem("mm_pending_share");
     setShowMomentModal(false);
     setShowCommunityModal(false);
-    window.open("https://www.facebook.com/share/g/198dX4RHmA/?mibextid=wwXIfr", "_blank", "noopener,noreferrer");
+    onGoToReview();
   }
 
   function handleDismissMoment() {
@@ -1341,8 +1345,10 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
       analytics.trackEvent("message_sent", { character: char.slug, oh_crap: true }); // HeyCatch funnel
       setToast(TEST_MODE ? `[TEST] ${btn.emoji} ${btn.label} — no SMS sent` : `${btn.emoji} ${btn.label} message sent to your phone!`);
       setOhCrapConfirm(null); // close the confirm overlay on success (error path leaves it open to retry)
-      localStorage.setItem("mm_pending_share", "true");
-      setShowMomentModal(true);
+      if (!reviewAlreadyDone()) {
+        localStorage.setItem("mm_pending_share", "true");
+        setShowMomentModal(true);
+      }
       loadData();
       onProfileUpdated?.(); // refresh the single-message count
     } catch (err) {
@@ -1372,8 +1378,10 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
       analytics.trackEvent("message_sent", { character: activeChar.slug, oh_crap: false }); // HeyCatch funnel
       setToast(TEST_MODE ? `[TEST] ${activeChar.emoji} Message simulated — no SMS sent` : `${activeChar.emoji} Message sent to your phone!`);
       setMsgText(""); setComposing(false); setActiveChar(null);
-      localStorage.setItem("mm_pending_share", "true");
-      setShowMomentModal(true);
+      if (!reviewAlreadyDone()) {
+        localStorage.setItem("mm_pending_share", "true");
+        setShowMomentModal(true);
+      }
       loadData();
       onProfileUpdated?.(); // refresh the single-message count
     } catch (err) {
@@ -1654,10 +1662,10 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
       <Footer onGoToAbout={onGoToAbout} onGoToTerms={onGoToTerms} onGoToPrivacy={onGoToPrivacy} dark/>
 
       {showMomentModal && (
-        <MagicShareModal variant="moment" onShare={handleShareMoment} onDismiss={handleDismissMoment}/>
+        <MagicShareModal variant="moment" onShare={() => handleReviewTap("moment")} onDismiss={handleDismissMoment}/>
       )}
       {showCommunityModal && (
-        <MagicShareModal variant="community" onShare={handleShareMoment} onDismiss={handleDismissCommunity}/>
+        <MagicShareModal variant="community" onShare={() => handleReviewTap("community")} onDismiss={handleDismissCommunity}/>
       )}
 
       {ohCrapConfirm && (
@@ -2411,6 +2419,138 @@ function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
 }
 
 /* ══════════════════════════════════════
+   SCREEN: HONEST REVIEW
+   Saves one review per account to the `reviews` table (status 'pending').
+   Nothing is shown publicly: the owner approves reviews in the Supabase dashboard.
+   Collects nothing about children.
+══════════════════════════════════════ */
+const REVIEW_MIN = 10;
+const REVIEW_MAX = 1000;
+const REVIEW_NAME_MAX = 40;
+
+function ReviewScreen({ onBack, menuItems }) {
+  const [rating, setRating]         = useState(0);
+  const [text, setText]             = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [okToShare, setOkToShare]   = useState(false);
+  const [okToFeature, setOkToFeature] = useState(false);
+  const [saving, setSaving]         = useState(false);
+  const [error, setError]           = useState(null);
+  const [done, setDone]             = useState(null); // null | "thanks" | "already"
+
+  const trimmedLength = text.trim().length;
+
+  async function submitReview() {
+    setError(null);
+    if (rating < 1) { setError("Please tap a star rating."); return; }
+    if (trimmedLength < REVIEW_MIN) { setError(`Please write at least ${REVIEW_MIN} characters.`); return; }
+
+    setSaving(true);
+    const { error: dbError } = await supabase.from("reviews").insert({
+      rating,
+      review_text: text.trim(),
+      display_name: displayName.trim() || null,
+      ok_to_use_on_site: okToShare,
+      happy_to_be_featured: okToFeature,
+    });
+    setSaving(false);
+
+    if (dbError) {
+      if (dbError.code === "23505") { // unique: this account already left a review
+        localStorage.setItem("mm_review_done", "true");
+        setDone("already");
+        return;
+      }
+      setError("Sorry, your review couldn't be saved. Please try again in a moment.");
+      return;
+    }
+    localStorage.setItem("mm_review_done", "true");
+    analytics.trackEvent("review_submitted", { rating }); // HeyCatch: the star rating only, nothing personal
+    setDone("thanks");
+  }
+
+  const checkboxRow = (checked, onChange, label) => (
+    <label style={{ display:"flex", alignItems:"flex-start", gap:12, cursor:"pointer", fontSize:14, color:T.body, lineHeight:1.6, padding:"6px 0" }}>
+      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)}
+        style={{ width:22, height:22, flexShrink:0, marginTop:1, accentColor:T.gold, cursor:"pointer" }}/>
+      <span>{label}</span>
+    </label>
+  );
+
+  return (
+    <div style={{ minHeight:"100vh", position:"relative", overflow:"hidden", background:NIGHT_BG }}>
+      <NightSky/>
+      <PageNav onBack={onBack} title="Messages" menuItems={menuItems}/>
+      <div style={{ position:"relative", zIndex:1, maxWidth:620, margin:"0 auto", padding:"40px 24px 80px" }}>
+        <div className="fade-up" style={{ marginBottom:24 }}>
+          <SectionLabel light>Your honest review</SectionLabel>
+          <DisplayTitle light style={{ fontFamily:"'Cinzel Decorative','Playfair Display', serif", fontSize:"clamp(24px,4.4vw,32px)" }}>How did the magic go?</DisplayTitle>
+        </div>
+
+        {done ? (
+          <Card dark style={{ textAlign:"center", padding:"36px 26px", animation:"fadeUp 0.35s ease" }}>
+            <div style={{ fontSize:44, marginBottom:12 }}>✨</div>
+            <p style={{ fontSize:16, color:T.ink, fontFamily:"'Lora',serif", lineHeight:1.8, marginBottom:24 }}>
+              {done === "already"
+                ? "Looks like you've already sent a review. Thank you!"
+                : "Thank you! I read every review myself before anything is shared."}
+            </p>
+            <Btn onClick={onBack}>✦ Back to dashboard</Btn>
+          </Card>
+        ) : (
+          <Card dark style={{ display:"flex", flexDirection:"column", gap:22 }}>
+            <p style={{ fontSize:15, color:T.body, fontFamily:"'Lora',serif", lineHeight:1.8 }}>
+              We'd love your honest review, good or not so good. It helps us make the magic better, and I read every one myself.
+            </p>
+
+            <div>
+              <div style={{ fontSize:13, fontWeight:500, color:T.body, marginBottom:6 }}>Your rating</div>
+              <div role="radiogroup" aria-label="Star rating" style={{ display:"flex", gap:4 }}>
+                {[1,2,3,4,5].map(n => (
+                  <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} star${n > 1 ? "s" : ""}`}
+                    onClick={() => setRating(n)}
+                    style={{ width:52, height:52, background:"none", border:"none", cursor:"pointer", fontSize:38, lineHeight:1, padding:0, color: n <= rating ? T.gold : "rgba(201,147,58,0.3)", transition:"color 0.15s" }}>
+                    ★
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+              <label style={{ fontSize:13, fontWeight:500, color:T.body }}>How did it go?</label>
+              <textarea value={text} onChange={e => setText(e.target.value.slice(0, REVIEW_MAX))} maxLength={REVIEW_MAX} rows={5}
+                placeholder="Tell us what happened, good or not so good…"
+                style={{ width:"100%", padding:14, borderRadius:10, border:"1.5px solid rgba(201,147,58,0.2)", fontSize:15, color:T.ink, background:T.parchment, resize:"vertical", fontFamily:"'Lora',serif", lineHeight:1.65, outline:"none" }}
+                onFocus={e => e.target.style.borderColor=T.gold}
+                onBlur={e => e.target.style.borderColor="rgba(201,147,58,0.2)"}
+              />
+              <div style={{ display:"flex", justifyContent:"space-between", gap:12, fontSize:12, color:T.muted }}>
+                <span>Please leave out your child's full name or other personal details.</span>
+                <span style={{ flexShrink:0, color: trimmedLength > 0 && trimmedLength < REVIEW_MIN ? T.danger : T.muted }}>{text.length}/{REVIEW_MAX}</span>
+              </div>
+            </div>
+
+            <Input label="Name to show with your review (optional)" value={displayName}
+              onChange={v => setDisplayName(v.slice(0, REVIEW_NAME_MAX))}
+              placeholder="Sarah K." hint="First name and last initial, like Sarah K."/>
+
+            <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
+              {checkboxRow(okToShare, setOkToShare, "You can share my review on the Mystical Messages website and social pages.")}
+              {checkboxRow(okToFeature, setOkToFeature, "I'd be happy to be featured. You can contact me by email to ask first.")}
+            </div>
+
+            {error && <div style={{ padding:"10px 14px", borderRadius:8, background:"rgba(184,92,74,0.08)", border:"1px solid rgba(184,92,74,0.25)", fontSize:13, color:T.danger }}>{error}</div>}
+
+            <Btn onClick={submitReview} loading={saving} style={{ width:"100%" }}>✦ Send my review</Btn>
+          </Card>
+        )}
+      </div>
+      <Footer menuItems={menuItems}/>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════
    SCREEN: SCHEDULE
 ══════════════════════════════════════ */
 function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
@@ -3048,6 +3188,7 @@ export default function App() {
           onGoToTerms={()     => goTo("terms")}
           onGoToPrivacy={()   => goTo("privacy")}
           onGoToAccount={()   => goTo("account")}
+          onGoToReview={()    => goTo("review")}
           onLogout={handleLogout}
           onProfileUpdated={refreshProfile}
         />
@@ -3071,6 +3212,10 @@ export default function App() {
 
       {screen === "schedule" && session && (
         <ScheduleScreen session={session} profile={profile} onGoToBilling={() => goTo("billing")} onBack={() => setScreen("dashboard")} menuItems={navMenuItems}/>
+      )}
+
+      {screen === "review" && session && (
+        <ReviewScreen onBack={() => setScreen("dashboard")} menuItems={navMenuItems}/>
       )}
 
       </div>
