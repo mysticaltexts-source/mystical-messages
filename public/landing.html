@@ -207,8 +207,10 @@
     .char-name { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 700; color: #2c1e0f; margin-bottom: 8px; }
     .char-flavor { font-family: 'Lora', serif; font-size: 13px; color: #6a5443; line-height: 1.55; }
 
-    /* ── Parent testimonial (D3.2 story proof) ── */
+    /* ── Parent reviews (approved reviews load from the database; the hardcoded quote is the fallback) ── */
     .parent-story { max-width: 720px; margin: 64px auto 0; }
+    .parent-quote + .parent-quote { margin-top: 16px; }
+    .parent-stars { color: #c5852a; font-size: 17px; letter-spacing: 2px; margin-bottom: 8px; }
     .parent-story .how-label { text-align: center; }
     .parent-story h2 { text-align: center; }
     .parent-quote { background: #fff9f0; border: 1px solid rgba(197,138,43,0.16); border-left: 4px solid #c5852a; border-radius: 16px; padding: 24px 28px; margin: 0; }
@@ -459,9 +461,10 @@
       </div>
     </div>
 
-    <div class="parent-story">
-      <div class="how-label">From a parent</div>
-      <h2>What it looked like at one house</h2>
+    <div class="parent-story" id="parent-story">
+      <div class="how-label" id="parent-label">From a parent</div>
+      <h2 id="parent-title">What it looked like at one house</h2>
+      <div id="parent-quotes">
       <blockquote class="parent-quote">
         <p>
           “Mystical Messages saved the weekend when my eldest lost a tooth while at Grandma’s.
@@ -469,6 +472,7 @@
         </p>
         <footer>Alexis, mom of 6 and 8 year olds</footer>
       </blockquote>
+      </div>
     </div>
 
     <div class="founder">
@@ -508,5 +512,45 @@
     <a href="/privacy">Privacy Policy</a>
     <a href="/sms-optin">SMS Consent &amp; Opt-In</a>
   </footer>
+
+  <script>
+    // Approved parent reviews. Asks the database for the newest 3 reviews you approved
+    // that the parent said can be shared on the site. If there are none, or anything
+    // fails, the hardcoded quote above simply stays. Text is inserted as plain text.
+    (function () {
+      var URL_ = 'https://oedkofmpwmlpscsowqdo.supabase.co/rest/v1/rpc/get_public_reviews';
+      var KEY = 'sb_publishable_3KMHwNtob-gPNfgaMVfiCQ_z3QkvgXK';
+      fetch(URL_, {
+        method: 'POST',
+        headers: { 'apikey': KEY, 'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json' },
+        body: '{}'
+      })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (rows) {
+          if (!Array.isArray(rows) || rows.length === 0) return;
+          var box = document.getElementById('parent-quotes');
+          if (!box) return;
+          box.textContent = '';
+          rows.forEach(function (row) {
+            var rating = Math.max(1, Math.min(5, parseInt(row.rating, 10) || 5));
+            var q = document.createElement('blockquote');
+            q.className = 'parent-quote';
+            var stars = document.createElement('div');
+            stars.className = 'parent-stars';
+            stars.setAttribute('aria-label', rating + ' out of 5 stars');
+            stars.textContent = '★★★★★'.slice(0, rating) + '☆☆☆☆☆'.slice(0, 5 - rating);
+            var p = document.createElement('p');
+            p.textContent = '“' + String(row.review_text || '').trim() + '”';
+            var f = document.createElement('footer');
+            f.textContent = row.display_name || 'A Mystical Messages parent';
+            q.appendChild(stars); q.appendChild(p); q.appendChild(f);
+            box.appendChild(q);
+          });
+          document.getElementById('parent-label').textContent = 'From parents';
+          document.getElementById('parent-title').textContent = 'What parents are saying';
+        })
+        .catch(function () {});
+    })();
+  </script>
 </body>
 </html>
