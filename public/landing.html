@@ -515,8 +515,9 @@
 
   <script>
     // Approved parent reviews. Asks the database for the newest 3 reviews you approved
-    // that the parent said can be shared on the site. If there are none, or anything
-    // fails, the hardcoded quote above simply stays. Text is inserted as plain text.
+    // that the parent said can be shared on the site, and adds them underneath Alexis's
+    // quote (which always stays first). If there are none, or anything fails, only
+    // Alexis's quote shows. Text is inserted as plain text.
     (function () {
       var URL_ = 'https://oedkofmpwmlpscsowqdo.supabase.co/rest/v1/rpc/get_public_reviews';
       var KEY = 'sb_publishable_3KMHwNtob-gPNfgaMVfiCQ_z3QkvgXK';
@@ -530,7 +531,6 @@
           if (!Array.isArray(rows) || rows.length === 0) return;
           var box = document.getElementById('parent-quotes');
           if (!box) return;
-          box.textContent = '';
           rows.forEach(function (row) {
             var rating = Math.max(1, Math.min(5, parseInt(row.rating, 10) || 5));
             var q = document.createElement('blockquote');
