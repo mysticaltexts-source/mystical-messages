@@ -1,11 +1,12 @@
 name: Trial reminder emails
 
-# Fires the send-trial-reminders Edge Function once a day. The function itself
-# decides who (if anyone) is 2 days from their trial ending and emails them once.
+# MANUAL RUNS ONLY. The daily trigger lives in Supabase pg_cron
+# (supabase/trial_reminders_cron.sql), because GitHub turns off scheduled
+# workflows after 60 days without commits. The function itself decides who (if
+# anyone) is within 2 days of their trial ending and emails them once, so a
+# manual run never double-sends.
 on:
-  schedule:
-    - cron: '0 15 * * *'   # daily at 15:00 UTC (~10–11am US Eastern)
-  workflow_dispatch:        # allow manual runs for testing
+  workflow_dispatch:
 
 jobs:
   send:
