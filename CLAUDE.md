@@ -95,6 +95,8 @@ Edge Functions handle SMS delivery (`send-message`) and Stripe checkout (`create
 
 **Scheduled messages:** the Schedule screen saves rows with `status = 'scheduled'` and `scheduled_for` (UTC). The `send-scheduled-messages` Edge Function, triggered every minute by `pg_cron` (authenticated with its own `SCHEDULER_SECRET`), claims due rows via `claim_due_messages()` (scheduled → sending), re-checks the content filter, expired-trial block, character plan and phone number, sends via Twilio, and marks the same row `sent` or `failed`. Failures are never auto-retried. Rows over 6 hours late are marked failed ("missed"). `FLAGGED_TERMS` is duplicated in that function — keep it in sync with `App.jsx`. Setup SQL: `supabase/migrations/20261004000000_scheduled_sender.sql`, then `supabase/scheduled_sender_cron.sql` (run by hand; needs your project values).
 
+**Trial reminders:** the day-12 trial reminder email is sent by the `send-trial-reminders` Edge Function, triggered daily at 15:00 UTC by the `pg_cron` job `send-trial-reminders` (setup: `supabase/trial_reminders_cron.sql`, run by hand) and authenticated with `CRON_SECRET` or `SCHEDULER_SECRET`. Do not rely on GitHub scheduled workflows for anything time-critical: GitHub turns them off after 60 days without commits.
+
 ### Plan system
 
 Plans gate feature access throughout the app. Rank order:
