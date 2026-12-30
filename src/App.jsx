@@ -187,6 +187,8 @@ const G = `
   html { overflow-x: hidden; }
   body { font-family: 'DM Sans', sans-serif; background: ${T.parchment}; color: ${T.body}; overflow-x: hidden; }
   input, textarea, select, button { font-family: 'DM Sans', sans-serif; }
+  /* iPhones zoom the page in when you tap a box with text under 16px, and stay zoomed. Touch screens only. */
+  @media (pointer:coarse) { input, textarea, select { font-size:16px !important; } }
   @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
   @keyframes twinkle { 0%,100%{opacity:0;transform:scale(0.7);} 50%{opacity:var(--b,0.8);transform:scale(1);} }
   @keyframes spin { to { transform: rotate(360deg); } }
