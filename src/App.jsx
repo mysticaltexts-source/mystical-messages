@@ -125,6 +125,43 @@ function getEffectivePlan(profile) {
   return "free";                                                    // expired / never started
 }
 
+/* ─── SCHEDULED MESSAGES AND PLANS ───
+   The scheduler checks the plan when a message is due. These mirror that check, so
+   the app can warn ahead of time and keep messages it refused. */
+
+// The plan the user will have at a given moment, if they change nothing.
+function planAt(profile, when) {
+  const base = profile?.plan || "free";
+  if (base !== "free") return base;
+  return profile?.trial_ends_at && new Date(profile.trial_ends_at) > when ? (profile.trial_plan || "standard") : "free";
+}
+// The lowest plan that can schedule this character.
+function planNeeded(char) {
+  if (char?.parent_id) return "premium"; // your own characters need Premium
+  return PLAN_RANK[char?.required_plan] > PLAN_RANK.basic ? char.required_plan : "basic";
+}
+function canScheduleAt(profile, char, when) {
+  return TEST_MODE || (PLAN_RANK[planAt(profile, when)] || 0) >= PLAN_RANK[planNeeded(char)];
+}
+// Reasons send-scheduled-messages saves when the plan was why a message was not
+// sent. Keep in sync with that function.
+const PLAN_FAILURES = [
+  "Your free trial has ended. Choose a plan to keep sending magic.",
+  "Your current plan does not include this character.",
+  "Your own characters come with Premium. Your plan no longer includes this one.",
+];
+// Messages still waiting, plus ones refused because of the plan (status "failed").
+async function loadScheduled(userId) {
+  const { data } = await supabase.from("messages")
+    .select("*, characters(name,emoji,required_plan,parent_id)")
+    .eq("parent_id", userId).in("status", ["scheduled", "failed"]).not("scheduled_for", "is", null).order("scheduled_for");
+  const rows = uniqueById(data);
+  return {
+    upcoming: rows.filter(m => m.status === "scheduled"),
+    unsent:   rows.filter(m => m.status === "failed" && PLAN_FAILURES.includes(m.error_message)),
+  };
+}
+
 // Basic has no Oh-Crap!! Buttons, no history viewing and one child profile.
 // Trial, Standard, Premium and $0.99 single messages are not limited by this.
 function isBasicPlan(profile) {
@@ -311,6 +348,17 @@ function LockedFeature({ title, text, onUpgrade, cta = "✦ See Standard" }) {
       <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:17, fontWeight:700, color:T.ink, marginBottom:6 }}>{title}</h3>
       <p style={{ fontSize:14, color:T.body, fontFamily:"'Lora',serif", lineHeight:1.7, maxWidth:420, margin:"0 auto 14px" }}>{text}</p>
       <Btn onClick={onUpgrade}>{cta}</Btn>
+    </div>
+  );
+}
+
+// A plan warning for a scheduled message, always ending in an upgrade button.
+function PlanWarning({ char, text, onUpgrade, style={} }) {
+  const need = planNeeded(char);
+  return (
+    <div style={{ background:T.cream, border:`1.5px solid ${T.gold}`, borderRadius:10, padding:"12px 14px", ...style }}>
+      <p style={{ fontSize:13, color:T.ink, lineHeight:1.6, marginBottom:10 }}>⚠️ {text}</p>
+      <Btn small onClick={onUpgrade}>✦ {need === "basic" ? "Choose a plan" : `Upgrade to ${need === "premium" ? "Premium" : "Standard"}`}</Btn>
     </div>
   );
 }
@@ -1210,6 +1258,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const [children, setChildren]     = useState([]);
   const [recentMessages, setRecentMessages] = useState([]);
   const [totalMessages, setTotalMessages]   = useState(null);
+  const [scheduled, setScheduled]   = useState({ upcoming:[], unsent:[] });
   const [activeChar, setActiveChar] = useState(null);
   const [composing, setComposing]   = useState(false);
   const [msgText, setMsgText]       = useState("");
@@ -1229,6 +1278,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const canSend = plan !== "free" || credits > 0;          // false once a trial expires and no credit is left
   const tState = trialState(profile);
   const isBasic = isBasicPlan(profile);
+  const wontSend = scheduled.upcoming.filter(m => !canScheduleAt(profile, m.characters, new Date(m.scheduled_for))).length;
   const userName = profile?.full_name?.split(" ")[0] || "there";
 
   // Time-of-day greeting from the device's local time (morning until 12pm,
@@ -1275,6 +1325,8 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
 
     const { count } = await supabase.from("messages").select("*", { count:"exact", head:true }).eq("parent_id", session.user.id).eq("status","sent");
     setTotalMessages(count ?? 0);
+
+    setScheduled(await loadScheduled(session.user.id));
   }
 
   // After a character is added, edited or archived. Keeps an open composer in step
@@ -1508,6 +1560,17 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
               <div style={{ fontSize:14, fontWeight:600, color:T.danger }}>No phone number on file</div>
               <div style={{ fontSize:13, color:"rgba(244,238,226,0.6)" }}>Messages need a destination. Add your phone number in Account Settings to start sending.</div>
             </div>
+          </div>
+        )}
+
+        {(wontSend > 0 || scheduled.unsent.length > 0) && (
+          <div style={{ marginBottom:28, background:T.warmWhite, border:`2px solid ${T.gold}`, borderRadius:14, padding:"16px 20px", textAlign:"center" }}>
+            <div style={{ fontSize:15, fontWeight:600, color:T.ink, marginBottom:4 }}>⚠️ Scheduled messages need your attention</div>
+            <div style={{ fontSize:13, color:T.body, lineHeight:1.6, marginBottom:12 }}>
+              {wontSend > 0 && <div>{wontSend} won't send on your current plan.</div>}
+              {scheduled.unsent.length > 0 && <div>{scheduled.unsent.length} didn't send. We saved {scheduled.unsent.length === 1 ? "it" : "them"} for you.</div>}
+            </div>
+            <Btn small onClick={onGoToSchedule}>See my scheduled messages</Btn>
           </div>
         )}
 
@@ -2733,6 +2796,8 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   const [schedDate, setSchedDate] = useState("");
   const [schedTime, setSchedTime] = useState("08:00");
   const [upcoming, setUpcoming]   = useState([]);
+  const [unsent, setUnsent]       = useState([]);     // refused because of the plan, kept so nothing is lost
+  const [replacing, setReplacing] = useState(null);   // id of the unsent message being given a new time
   const [toast, setToast]         = useState(null);
   const [saving, setSaving]       = useState(false);
   const [deleteId, setDeleteId]   = useState(null);
@@ -2744,17 +2809,23 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
     const { data: kids } = await supabase.from("children").select("*").eq("parent_id",session.user.id);
     setChildren(kids || []);
     if (kids?.length > 0) setSelectedChild(kids[0]);
-    const { data: sched } = await supabase.from("messages").select("*, characters(name,emoji)").eq("parent_id",session.user.id).eq("status","scheduled").order("scheduled_for");
-    setUpcoming(sched || []);
+    const sched = await loadScheduled(session.user.id);
+    setUpcoming(sched.upcoming);
+    setUnsent(sched.unsent);
   }
 
   // Same rule the scheduler applies at send time, so nothing is saved that would
-  // later fail. $0.99 single messages cannot be scheduled, so free is always locked.
+  // already fail. $0.99 single messages cannot be scheduled.
   function isLocked(char) {
-    if (TEST_MODE) return false;
-    const plan = getEffectivePlan(profile);
-    if (char.parent_id) return plan !== "premium"; // your own characters need Premium
-    return (PLAN_RANK[plan] || 0) < Math.max(PLAN_RANK.basic, PLAN_RANK[char.required_plan] || 0);
+    return !canScheduleAt(profile, char, new Date());
+  }
+
+  // Puts an unsent message back through the date step with its text filled in.
+  function pickNewTime(msg, char) {
+    setSelectedChar(char); setMsgText(msg.body);
+    setSelectedChild(children.find(c => c.id === msg.child_id) || null);
+    setSchedDate(""); setReplacing(msg.id); setStep(3);
+    window.scrollTo({ top:0, behavior:"smooth" });
   }
 
   async function scheduleMessage() {
@@ -2776,7 +2847,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
       // Scheduled rows are sent by the send-scheduled-messages Edge Function
       // (pg_cron, every minute). It re-checks the plan, content filter and
       // expired-trial block at send time, since a trial can expire in between.
-      await supabase.from("messages").insert({
+      const { error } = await supabase.from("messages").insert({
         parent_id: session.user.id,
         child_id: selectedChild?.id || null,
         character_id: selectedChar.id,
@@ -2786,6 +2857,9 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
         flagged: !!flagReason,
         flagged_reason: flagReason || null,
       });
+      if (error) throw error;
+      // The new copy is saved, so the unsent one can go.
+      if (replacing) { await supabase.from("messages").delete().eq("id", replacing); setReplacing(null); }
       logEvent(session.user.id, "message_scheduled", { character_id: selectedChar.id, flagged: !!flagReason });
       analytics.trackEvent("message_scheduled", { character: selectedChar.slug }); // HeyCatch funnel
       setToast(`📅 Scheduled for ${new Date(scheduledFor).toLocaleDateString()} at ${schedTime}!`);
@@ -2799,7 +2873,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   async function cancelScheduled(id) {
     await supabase.from("messages").delete().eq("id",id);
     setDeleteId(null);
-    setToast("Scheduled message cancelled.");
+    setToast(unsent.some(m => m.id === id) ? "Message deleted." : "Scheduled message cancelled.");
     loadData();
   }
 
@@ -2853,7 +2927,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               {characters.map(char => {
                 const locked = isLocked(char);
                 return (
-                <button key={char.id} onClick={() => { if (locked) { onGoToBilling(); return; } setSelectedChar(char); setStep(2); }} style={{ position:"relative", padding:"22px 18px", borderRadius:16, textAlign:"center", cursor:"pointer", border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", background:T.warmWhite, transition:"all 0.2s" }}
+                <button key={char.id} onClick={() => { if (locked) { onGoToBilling(); return; } setReplacing(null); setSelectedChar(char); setStep(2); }} style={{ position:"relative", padding:"22px 18px", borderRadius:16, textAlign:"center", cursor:"pointer", border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", background:T.warmWhite, transition:"all 0.2s" }}
                   onMouseEnter={e => e.currentTarget.style.borderColor=T.gold}
                   onMouseLeave={e => e.currentTarget.style.borderColor="rgba(201,147,58,0.5)"}
                 >
@@ -2936,6 +3010,10 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 </div>
               </div>
             )}
+            {schedDate && selectedChar && !isLocked(selectedChar) && !canScheduleAt(profile, selectedChar, new Date(`${schedDate}T${schedTime || "00:00"}`)) && (
+              <PlanWarning char={selectedChar} onUpgrade={onGoToBilling} style={{ marginBottom:16 }}
+                text={`Your free trial ends before then. You can still schedule this, but it will only send if you have a plan that includes ${selectedChar.name}.`}/>
+            )}
             <div style={{ display:"flex", gap:10 }}>
               <Btn onClick={scheduleMessage} disabled={!schedDate} loading={saving}>✦ Schedule Message</Btn>
               <Btn variant="outline" onClick={() => setStep(2)}>← Back</Btn>
@@ -2949,8 +3027,12 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               <div><SectionLabel light>On Deck</SectionLabel><h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:18, fontWeight:700, color:T.warmWhite }}>Scheduled messages</h3></div>
               <span style={{ fontSize:12, color:"rgba(244,238,226,0.55)" }}>{upcoming.length} queued</span>
             </div>
-            {upcoming.map((msg,i) => (
-              <div key={msg.id} style={{ background:T.warmWhite, border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", borderRadius:14, padding:"14px 16px", display:"flex", alignItems:"center", gap:14, marginBottom:10, animation:`fadeUp 0.4s ${i*0.07}s ease both` }}>
+            {upcoming.map((msg,i) => {
+              const due = new Date(msg.scheduled_for);
+              const warn = !canScheduleAt(profile, msg.characters, due);
+              return (
+              <div key={msg.id} style={{ background:T.warmWhite, border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", borderRadius:14, padding:"14px 16px", marginBottom:10, animation:`fadeUp 0.4s ${i*0.07}s ease both` }}>
+                <div style={{ display:"flex", alignItems:"center", gap:14 }}>
                 <EmojiBadge emoji={msg.characters?.emoji} size={42}/>
                 <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ fontSize:14, fontWeight:600, color:T.ink, marginBottom:3 }}>{msg.characters?.name}</div>
@@ -2960,12 +3042,51 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                   <div style={{ fontSize:12, color:T.gold, fontWeight:500 }}>📅 {new Date(msg.scheduled_for).toLocaleDateString()}</div>
                   <div style={{ fontSize:11, color:T.muted, marginTop:2 }}>{new Date(msg.scheduled_for).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</div>
                 </div>
-                <button onClick={() => setDeleteId(msg.id)} style={{ background:"none", border:"none", cursor:"pointer", color:T.muted, fontSize:16, padding:4, flexShrink:0 }}
+                <button aria-label="Cancel this message" onClick={() => setDeleteId(msg.id)} style={{ background:"none", border:"none", cursor:"pointer", color:T.muted, fontSize:16, padding:4, flexShrink:0 }}
                   onMouseEnter={e => e.currentTarget.style.color=T.danger}
                   onMouseLeave={e => e.currentTarget.style.color=T.muted}
                 >✕</button>
+                </div>
+                {warn && (
+                  <PlanWarning char={msg.characters} onUpgrade={onGoToBilling} style={{ marginTop:12 }}
+                    text={canScheduleAt(profile, msg.characters, new Date())
+                      ? "Your free trial ends before this is due, so it won't send. Choose a plan before then and it will."
+                      : `This won't send: ${msg.characters?.name} isn't in your current plan. Upgrade before it's due and it will.`}/>
+                )}
               </div>
-            ))}
+              );
+            })}
+          </div>
+        )}
+        {unsent.length > 0 && (
+          <div style={{ marginTop:48 }}>
+            <SectionLabel light>Saved for you</SectionLabel>
+            <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:18, fontWeight:700, color:T.warmWhite, marginBottom:16 }}>Didn't send</h3>
+            {unsent.map(msg => {
+              const locked = isLocked(msg.characters);
+              const char = characters.find(c => c.id === msg.character_id); // missing if archived
+              return (
+                <div key={msg.id} style={{ background:T.warmWhite, border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", borderRadius:14, padding:"14px 16px", marginBottom:10 }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:14 }}>
+                    <EmojiBadge emoji={msg.characters?.emoji} size={42}/>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <div style={{ fontSize:14, fontWeight:600, color:T.ink, marginBottom:3 }}>{msg.characters?.name}</div>
+                      <div style={{ fontSize:12, color:T.muted }}>Was due {new Date(msg.scheduled_for).toLocaleDateString()}</div>
+                    </div>
+                  </div>
+                  <p style={{ fontSize:13, color:T.body, lineHeight:1.6, margin:"10px 0 12px", overflowWrap:"anywhere" }}>{msg.body}</p>
+                  {locked ? (
+                    <PlanWarning char={msg.characters} onUpgrade={onGoToBilling}
+                      text={`This didn't send because your plan didn't include ${msg.characters?.name}. Upgrade, then pick a new time.`}/>
+                  ) : char ? (
+                    <Btn small onClick={() => pickNewTime(msg, char)} style={{ marginRight:10 }}>📅 Pick a new time</Btn>
+                  ) : (
+                    <p style={{ fontSize:13, color:T.muted }}>This character has been archived.</p>
+                  )}
+                  <Btn variant="danger" small onClick={() => setDeleteId(msg.id)} style={{ marginTop:10 }}>Delete</Btn>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
@@ -2974,10 +3095,10 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
         <div style={{ position:"fixed", inset:0, background:"rgba(13,27,42,0.7)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:200, padding:24 }} onClick={() => setDeleteId(null)}>
           <div onClick={e => e.stopPropagation()} style={{ background:T.warmWhite, borderRadius:20, padding:32, maxWidth:360, width:"100%", textAlign:"center", animation:"fadeUp 0.3s ease" }}>
             <div style={{ fontSize:32, marginBottom:12 }}>📅</div>
-            <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:20, color:T.ink, marginBottom:10 }}>Cancel this message?</h3>
-            <p style={{ fontSize:14, color:T.muted, lineHeight:1.7, marginBottom:22 }}>This scheduled message will be permanently removed.</p>
+            <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:20, color:T.ink, marginBottom:10 }}>{unsent.some(m => m.id === deleteId) ? "Delete" : "Cancel"} this message?</h3>
+            <p style={{ fontSize:14, color:T.muted, lineHeight:1.7, marginBottom:22 }}>This message will be permanently removed.</p>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
-              <Btn variant="danger" onClick={() => cancelScheduled(deleteId)}>Yes, cancel it</Btn>
+              <Btn variant="danger" onClick={() => cancelScheduled(deleteId)}>Yes, {unsent.some(m => m.id === deleteId) ? "delete" : "cancel"} it</Btn>
               <Btn onClick={() => setDeleteId(null)}>Keep it</Btn>
             </div>
           </div>
