@@ -2748,9 +2748,18 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
     setUpcoming(sched || []);
   }
 
+  // Same rule the scheduler applies at send time, so nothing is saved that would
+  // later fail. $0.99 single messages cannot be scheduled, so free is always locked.
+  function isLocked(char) {
+    if (TEST_MODE) return false;
+    const plan = getEffectivePlan(profile);
+    if (char.parent_id) return plan !== "premium"; // your own characters need Premium
+    return (PLAN_RANK[plan] || 0) < Math.max(PLAN_RANK.basic, PLAN_RANK[char.required_plan] || 0);
+  }
+
   async function scheduleMessage() {
     if (!msgText.trim() || !schedDate || !selectedChar) return;
-    if (PLAN_RANK[getEffectivePlan(profile)] < PLAN_RANK["basic"]) {
+    if (isLocked(selectedChar)) {
       onGoToBilling();
       return;
     }
@@ -2842,7 +2851,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
             ) : (
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
               {characters.map(char => {
-                const locked = !TEST_MODE && !!char.parent_id && getEffectivePlan(profile) !== "premium"; // your own characters need Premium
+                const locked = isLocked(char);
                 return (
                 <button key={char.id} onClick={() => { if (locked) { onGoToBilling(); return; } setSelectedChar(char); setStep(2); }} style={{ position:"relative", padding:"22px 18px", borderRadius:16, textAlign:"center", cursor:"pointer", border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", background:T.warmWhite, transition:"all 0.2s" }}
                   onMouseEnter={e => e.currentTarget.style.borderColor=T.gold}
