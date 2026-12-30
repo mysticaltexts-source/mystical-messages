@@ -2890,7 +2890,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
           <div style={{ animation:"fadeUp 0.35s ease" }}>
             <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:18, fontWeight:700, color:T.warmWhite, marginBottom:20 }}>When should it arrive on your phone?</h3>
             <Card dark style={{ marginBottom:16 }}>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(165px, 1fr))", gap:16 }}>
                 <div>
                   <label style={{ fontSize:13, fontWeight:500, color:T.body, display:"block", marginBottom:6 }}>Date</label>
                   <input type="date" value={schedDate} onChange={e => setSchedDate(e.target.value)} min={localDateStr()}
