@@ -348,7 +348,7 @@ function MagicShareModal({ variant, onShare, onDismiss }) {
 function SaveContactTip({ sharedNumber, onDone }) {
   return (
     <Card style={{ marginBottom:32, padding:"20px 22px", border:"2px solid rgba(201,147,58,0.5)" }}>
-      <div style={{ fontSize:15, fontWeight:600, color:T.ink, marginBottom:6 }}>📇 Make it look like it's really them</div>
+      <div style={{ fontSize:15, fontWeight:600, color:T.ink, marginBottom:6 }}>📱 Make it look like it's really them</div>
       <p style={{ fontSize:14, color:T.body, lineHeight:1.6, marginBottom: sharedNumber ? 8 : 14 }}>
         Open the text on your phone, tap the number at the top, and save it as a contact, like "Santa Claus". The next text will show a name instead of a number.
       </p>
