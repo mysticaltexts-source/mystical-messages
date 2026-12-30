@@ -3349,9 +3349,10 @@ export default function App() {
       <FontLink/>
       <style>{G}</style>
 
-      {/* ── Global banner (free users only) ── */}
+      {/* ── Global banner (free users only). In the page flow, not fixed: its text wraps to
+          different heights on phones, and a fixed banner covered the menu and Back buttons. ── */}
       {session && profile && (profile.plan === "free" || !profile.plan) && screen !== "auth" && screen !== "setup" && (
-        <div style={{ position:"fixed", top:0, left:0, right:0, zIndex:200, background:T.navy, borderBottom:`1px solid rgba(201,147,58,0.3)`, color:"rgba(255,255,255,0.75)", fontSize:13, fontFamily:"'DM Sans',sans-serif", textAlign:"center", padding:"9px 16px", display:"flex", alignItems:"center", justifyContent:"center", gap:6, lineHeight:1.4, flexWrap:"wrap" }}>
+        <div style={{ background:T.navy, borderBottom:`1px solid rgba(201,147,58,0.3)`, color:"rgba(255,255,255,0.75)", fontSize:13, fontFamily:"'DM Sans',sans-serif", textAlign:"center", padding:"9px 16px", display:"flex", alignItems:"center", justifyContent:"center", gap:6, lineHeight:1.4, flexWrap:"wrap" }}>
           {TEST_MODE
             ? "Preview mode — no real SMS is sent yet."
             : trialState(profile) === "active"
@@ -3441,7 +3442,7 @@ export default function App() {
         </div>
       )}
 
-      <div style={{ paddingTop: (session && profile && (profile.plan === "free" || !profile.plan) && screen !== "auth" && screen !== "setup") ? 38 : 0 }}>
+      <div>
 
       {screen === "auth" && (
         <AuthScreen
