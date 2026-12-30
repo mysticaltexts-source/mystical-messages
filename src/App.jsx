@@ -187,6 +187,8 @@ const G = `
   html { overflow-x: hidden; }
   body { font-family: 'DM Sans', sans-serif; background: ${T.parchment}; color: ${T.body}; overflow-x: hidden; }
   input, textarea, select, button { font-family: 'DM Sans', sans-serif; }
+  /* iPhones zoom the page in when you tap a box with text under 16px, and stay zoomed. Touch screens only. */
+  @media (pointer:coarse) { input, textarea, select { font-size:16px !important; } }
   @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
   @keyframes twinkle { 0%,100%{opacity:0;transform:scale(0.7);} 50%{opacity:var(--b,0.8);transform:scale(1);} }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -2794,6 +2796,11 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
 
   const STEPS = ["Character","Message","Schedule"];
 
+  // iPhones add a date/time box's padding and border on top of its width, so
+  // the sides live on a wrapper. Equal space above and below keeps the text centred.
+  const dateBox = { padding:"0 13px", borderRadius:8, border:"1.5px solid rgba(201,147,58,0.2)", background:T.parchment, overflow:"hidden" };
+  const dateInput = { display:"block", width:"100%", minWidth:0, boxSizing:"content-box", minHeight:24, lineHeight:"24px", margin:0, padding:"11px 0", border:"none", background:"transparent", WebkitAppearance:"none", appearance:"none", fontSize:14, color:T.ink, outline:"none" };
+
   return (
     <div style={{ minHeight:"100vh", position:"relative", overflow:"hidden", background:NIGHT_BG }}>
       <NightSky/>
@@ -2888,16 +2895,18 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
           <div style={{ animation:"fadeUp 0.35s ease" }}>
             <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:18, fontWeight:700, color:T.warmWhite, marginBottom:20 }}>When should it arrive on your phone?</h3>
             <Card dark style={{ marginBottom:16 }}>
-              <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:16 }}>
+              <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(165px, 1fr))", gap:16 }}>
                 <div>
                   <label style={{ fontSize:13, fontWeight:500, color:T.body, display:"block", marginBottom:6 }}>Date</label>
-                  <input type="date" value={schedDate} onChange={e => setSchedDate(e.target.value)} min={localDateStr()}
-                    style={{ width:"100%", padding:"11px 13px", borderRadius:8, fontSize:14, border:"1.5px solid rgba(201,147,58,0.2)", background:T.parchment, color:T.ink, outline:"none" }}/>
+                  <div style={dateBox}>
+                    <input type="date" value={schedDate} onChange={e => setSchedDate(e.target.value)} min={localDateStr()} style={dateInput}/>
+                  </div>
                 </div>
                 <div>
                   <label style={{ fontSize:13, fontWeight:500, color:T.body, display:"block", marginBottom:6 }}>Time</label>
-                  <input type="time" value={schedTime} onChange={e => setSchedTime(e.target.value)}
-                    style={{ width:"100%", padding:"11px 13px", borderRadius:8, fontSize:14, border:"1.5px solid rgba(201,147,58,0.2)", background:T.parchment, color:T.ink, outline:"none" }}/>
+                  <div style={dateBox}>
+                    <input type="time" value={schedTime} onChange={e => setSchedTime(e.target.value)} style={dateInput}/>
+                  </div>
                 </div>
               </div>
               <div style={{ marginTop:16 }}>
