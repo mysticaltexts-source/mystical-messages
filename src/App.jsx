@@ -197,6 +197,11 @@ function fillChild(t, name) {
     .replace(/\{child\}/g, "");
 }
 
+// "2:30 PM" (or 14:30 on phones set to 24-hour time).
+function clockTime(d) {
+  return d.toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
+}
+
 function safeDate(primary, fallback, fmt = d => d.toLocaleDateString()) {
   for (const v of [primary, fallback]) {
     if (v) { const d = new Date(v); if (!isNaN(d.getTime())) return fmt(d); }
@@ -249,9 +254,13 @@ const G = `
     .badge-carousel { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:14px; padding-bottom:12px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
     .badge-carousel::-webkit-scrollbar { display:none; }
     .badge-item { scroll-snap-align:start; flex-shrink:0; width:80vw; }
-    .hide-mobile { display:none !important; }
+    .dash-nav { padding:14px 16px !important; }
+    .nav-plan { padding:9px 12px !important; }
     .show-mobile { display:flex !important; }
   }
+  @media (max-width:340px) { .dash-nav { padding:14px 8px !important; } .nav-plan { padding:9px 8px !important; } }
+  /* The full row of dashboard links needs about 900px; below that they live in the ☰ menu. */
+  @media (max-width:900px) { .hide-mobile { display:none !important; } }
   .show-mobile { display:none; }
   .post-carousel { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; gap:20px; padding-bottom:16px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   .post-carousel::-webkit-scrollbar { display:none; }
@@ -1490,16 +1499,16 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
       <div aria-hidden="true" style={{ position:"absolute", top:0, left:"50%", transform:"translateX(-50%)", width:680, maxWidth:"120%", height:440, background:"radial-gradient(ellipse at center, rgba(232,201,122,0.14), rgba(232,201,122,0) 62%)", pointerEvents:"none", zIndex:0 }}/>
       {/* Nav wrapper is the sticky anchor; dropdown uses position:absolute relative to it */}
       <div style={{ position:"sticky", top:0, zIndex:50 }}>
-        <nav style={{ background:T.midnight, padding:"14px 28px", display:"flex", alignItems:"center", justifyContent:"space-between", borderBottom:"1px solid rgba(255,255,255,0.06)" }}>
-          <div style={{ fontFamily:"'Cinzel Decorative','Playfair Display', serif", fontSize:16, fontWeight:700, color:T.warmWhite, whiteSpace:"nowrap" }}>
+        <nav className="dash-nav" style={{ background:T.midnight, padding:"14px 28px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, borderBottom:"1px solid rgba(255,255,255,0.06)" }}>
+          <div style={{ fontFamily:"'Cinzel Decorative','Playfair Display', serif", fontSize:"clamp(13px, 4vw, 16px)", fontWeight:700, color:T.warmWhite, whiteSpace:"nowrap" }}>
             ✦ <span style={{ color:T.goldLight }}>Mystical</span> Messages
           </div>
           <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"nowrap" }}>
             <Btn variant="ghost" small onClick={onGoToProfiles} className="hide-mobile">👨‍👩‍👧 Profiles</Btn>
             <Btn variant="ghost" small onClick={onGoToSchedule} className="hide-mobile">📅 Schedule</Btn>
             <Btn variant="ghost" small onClick={onGoToHistory} className="hide-mobile">🕰 History</Btn>
-            <Btn variant="outline" small onClick={onGoToBilling} style={{ color:T.goldLight, borderColor:"rgba(201,147,58,0.3)" }}>
-              ⭐ {plan.charAt(0).toUpperCase()+plan.slice(1)} Plan
+            <Btn variant="outline" small className="nav-plan" onClick={onGoToBilling} style={{ color:T.goldLight, borderColor:"rgba(201,147,58,0.3)" }}>
+              <span>⭐ {plan.charAt(0).toUpperCase()+plan.slice(1)}<span className="hide-mobile"> Plan</span></span>
             </Btn>
             <Btn variant="ghost" small onClick={onLogout} className="hide-mobile">Log out</Btn>
             {/* Hamburger — mobile only */}
@@ -1658,7 +1667,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
                 }}>
                   {!unlocked && <div style={{ position:"absolute", top:8, right:8, background:T.gold, color:T.midnight, fontSize:9, fontWeight:700, padding:"2px 6px", borderRadius:100 }}>UPGRADE</div>}
                   <EmojiBadge emoji={char.emoji} size={56} soft={!unlocked} style={{ display:"flex", margin:"0 auto 10px" }}/>
-                  <div style={{ fontSize:13, fontWeight:600, color:T.ink, marginBottom:4 }}>{char.name}</div>
+                  <div style={{ fontSize:13, fontWeight:600, color: selected ? T.warmWhite : T.ink, marginBottom:4 }}>{char.name}</div>
                   {selected && <div style={{ marginTop:8, fontSize:11, color:T.gold, fontWeight:600 }}>Selected ✓</div>}
                 </button>
               );
@@ -1701,7 +1710,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
                   ⚠️ {screenMessage(msgText)} — please edit before sending.
                 </div>
               )}
-              <div style={{ display:"flex", gap:10, marginTop:12, alignItems:"center" }}>
+              <div style={{ display:"flex", flexWrap:"wrap", gap:10, marginTop:12, alignItems:"center" }}>
                 <Btn onClick={sendMessage} disabled={!msgText.trim() || !!screenMessage(msgText)} loading={sending}>✦ Send to My Phone</Btn>
                 <Btn variant="outline" small onClick={() => { setComposing(false); setActiveChar(null); }}>Cancel</Btn>
                 <span style={{ fontSize:12, color:T.muted, marginLeft:"auto" }}>{characterIntro(activeChar).length + msgText.length}/320</span>
@@ -2870,7 +2879,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
       if (replacing) { await supabase.from("messages").delete().eq("id", replacing); setReplacing(null); }
       logEvent(session.user.id, "message_scheduled", { character_id: selectedChar.id, flagged: !!flagReason });
       analytics.trackEvent("message_scheduled", { character: selectedChar.slug }); // HeyCatch funnel
-      setToast(`📅 Scheduled for ${new Date(scheduledFor).toLocaleDateString()} at ${schedTime}!`);
+      setToast(`📅 Scheduled for ${new Date(scheduledFor).toLocaleDateString()} at ${clockTime(new Date(scheduledFor))}!`);
       setStep(1); setSelectedChar(null); setMsgText(""); setSchedDate("");
       loadData();
     } catch (err) {
@@ -3014,7 +3023,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 <EmojiBadge emoji={selectedChar?.emoji} size={38}/>
                 <div>
                   <div style={{ fontSize:13, fontWeight:600, color:T.ink }}>{selectedChar?.name} → Your phone</div>
-                  <div style={{ fontSize:12, color:T.muted }}>Scheduled for {new Date(`${schedDate}T12:00:00`).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} at {schedTime}</div>
+                  <div style={{ fontSize:12, color:T.muted }}>Scheduled for {new Date(`${schedDate}T12:00:00`).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} at {clockTime(new Date(`${schedDate}T${schedTime || "00:00"}`))}</div>
                 </div>
               </div>
             )}
@@ -3048,7 +3057,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 </div>
                 <div style={{ textAlign:"right", flexShrink:0 }}>
                   <div style={{ fontSize:12, color:T.gold, fontWeight:500 }}>📅 {new Date(msg.scheduled_for).toLocaleDateString()}</div>
-                  <div style={{ fontSize:11, color:T.muted, marginTop:2 }}>{new Date(msg.scheduled_for).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</div>
+                  <div style={{ fontSize:11, color:T.muted, marginTop:2 }}>{clockTime(new Date(msg.scheduled_for))}</div>
                 </div>
                 <button aria-label="Cancel this message" onClick={() => setDeleteId(msg.id)} style={{ background:"none", border:"none", cursor:"pointer", color:T.muted, fontSize:16, padding:4, flexShrink:0 }}
                   onMouseEnter={e => e.currentTarget.style.color=T.danger}
