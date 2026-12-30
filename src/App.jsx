@@ -2796,10 +2796,10 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
 
   const STEPS = ["Character","Message","Schedule"];
 
-  // iPhones add a date/time box's side padding and border on top of its width, so
-  // those live on a wrapper and the box itself has none.
+  // iPhones add a date/time box's padding and border on top of its width, so
+  // the sides live on a wrapper and the box itself has none.
   const dateBox = { padding:"0 13px", borderRadius:8, border:"1.5px solid rgba(201,147,58,0.2)", background:T.parchment, overflow:"hidden" };
-  const dateInput = { display:"block", width:"100%", minWidth:0, minHeight:44, margin:0, padding:"11px 0", border:"none", background:"transparent", WebkitAppearance:"none", appearance:"none", fontSize:14, color:T.ink, outline:"none" };
+  const dateInput = { display:"block", width:"100%", minWidth:0, minHeight:46, margin:0, padding:0, border:"none", background:"transparent", WebkitAppearance:"none", appearance:"none", fontSize:14, color:T.ink, outline:"none" };
 
   return (
     <div style={{ minHeight:"100vh", position:"relative", overflow:"hidden", background:NIGHT_BG }}>
