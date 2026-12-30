@@ -197,6 +197,11 @@ function fillChild(t, name) {
     .replace(/\{child\}/g, "");
 }
 
+// "2:30 PM" (or 14:30 on phones set to 24-hour time).
+function clockTime(d) {
+  return d.toLocaleTimeString([], { hour:"numeric", minute:"2-digit" });
+}
+
 function safeDate(primary, fallback, fmt = d => d.toLocaleDateString()) {
   for (const v of [primary, fallback]) {
     if (v) { const d = new Date(v); if (!isNaN(d.getTime())) return fmt(d); }
@@ -2870,7 +2875,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
       if (replacing) { await supabase.from("messages").delete().eq("id", replacing); setReplacing(null); }
       logEvent(session.user.id, "message_scheduled", { character_id: selectedChar.id, flagged: !!flagReason });
       analytics.trackEvent("message_scheduled", { character: selectedChar.slug }); // HeyCatch funnel
-      setToast(`📅 Scheduled for ${new Date(scheduledFor).toLocaleDateString()} at ${schedTime}!`);
+      setToast(`📅 Scheduled for ${new Date(scheduledFor).toLocaleDateString()} at ${clockTime(new Date(scheduledFor))}!`);
       setStep(1); setSelectedChar(null); setMsgText(""); setSchedDate("");
       loadData();
     } catch (err) {
@@ -3014,7 +3019,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 <EmojiBadge emoji={selectedChar?.emoji} size={38}/>
                 <div>
                   <div style={{ fontSize:13, fontWeight:600, color:T.ink }}>{selectedChar?.name} → Your phone</div>
-                  <div style={{ fontSize:12, color:T.muted }}>Scheduled for {new Date(`${schedDate}T12:00:00`).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} at {schedTime}</div>
+                  <div style={{ fontSize:12, color:T.muted }}>Scheduled for {new Date(`${schedDate}T12:00:00`).toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric",year:"numeric"})} at {clockTime(new Date(`${schedDate}T${schedTime || "00:00"}`))}</div>
                 </div>
               </div>
             )}
@@ -3048,7 +3053,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 </div>
                 <div style={{ textAlign:"right", flexShrink:0 }}>
                   <div style={{ fontSize:12, color:T.gold, fontWeight:500 }}>📅 {new Date(msg.scheduled_for).toLocaleDateString()}</div>
-                  <div style={{ fontSize:11, color:T.muted, marginTop:2 }}>{new Date(msg.scheduled_for).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}</div>
+                  <div style={{ fontSize:11, color:T.muted, marginTop:2 }}>{clockTime(new Date(msg.scheduled_for))}</div>
                 </div>
                 <button aria-label="Cancel this message" onClick={() => setDeleteId(msg.id)} style={{ background:"none", border:"none", cursor:"pointer", color:T.muted, fontSize:16, padding:4, flexShrink:0 }}
                   onMouseEnter={e => e.currentTarget.style.color=T.danger}
