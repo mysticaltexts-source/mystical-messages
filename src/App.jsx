@@ -168,6 +168,13 @@ function isBasicPlan(profile) {
   return getEffectivePlan(profile) === "basic";
 }
 
+// History comes with Standard and up, and with an active trial. Locked for Basic and
+// once a trial has ended, unless a paid $0.99 message is still waiting to be used.
+function isHistoryLocked(profile) {
+  if (isBasicPlan(profile)) return true;
+  return getEffectivePlan(profile) === "free" && !(profile?.single_message_credits > 0);
+}
+
 /* Format a message date safely. Falls back from the primary timestamp to a
    secondary (e.g. created_at), and shows a dash rather than an epoch date if
    both are null/invalid. */
@@ -1278,6 +1285,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const canSend = plan !== "free" || credits > 0;          // false once a trial expires and no credit is left
   const tState = trialState(profile);
   const isBasic = isBasicPlan(profile);
+  const historyLocked = isHistoryLocked(profile);
   const wontSend = scheduled.upcoming.filter(m => !canScheduleAt(profile, m.characters, new Date(m.scheduled_for))).length;
   const userName = profile?.full_name?.split(" ")[0] || "there";
 
@@ -1741,9 +1749,9 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
               <SectionLabel light>History</SectionLabel>
               <h3 style={{ fontFamily:"'Playfair Display', serif", fontSize:19, fontWeight:700, color:T.warmWhite }}>Recent messages</h3>
             </div>
-            {!isBasic && <span style={{ fontSize:13, color:T.goldLight, cursor:"pointer" }} onClick={onGoToHistory}>View all →</span>}
+            {!historyLocked && <span style={{ fontSize:13, color:T.goldLight, cursor:"pointer" }} onClick={onGoToHistory}>View all →</span>}
           </div>
-          {isBasic ? (
+          {historyLocked ? (
             <LockedFeature title="Message history comes with Standard" text="Your messages are saved. Upgrade to read them again." onUpgrade={onGoToBilling}/>
           ) : recentMessages.length === 0 ? (
             <div style={{ textAlign:"center", padding:"32px 24px", color:T.muted, background:T.warmWhite, borderRadius:16, border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)" }}>
@@ -2533,7 +2541,7 @@ function ChildProfileScreen({ session, profile, onGoToBilling, onBack, menuItems
    SCREEN: MESSAGE HISTORY
 ══════════════════════════════════════ */
 function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
-  const isBasic = isBasicPlan(profile);
+  const historyLocked = isHistoryLocked(profile);
   const [messages, setMessages] = useState([]);
   const [filter, setFilter]     = useState("all");
   const [search, setSearch]     = useState("");
@@ -2563,7 +2571,7 @@ function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
     return matchChar && matchSearch;
   });
 
-  if (isBasic) {
+  if (historyLocked) {
     return (
       <div style={{ minHeight:"100vh", position:"relative", overflow:"hidden", background:NIGHT_BG }}>
         <NightSky/>
