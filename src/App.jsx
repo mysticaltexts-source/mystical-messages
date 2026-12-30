@@ -1638,7 +1638,8 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
         </div>
 
         {plan !== "free" && (
-          <div className="fade-up-2" style={{ marginBottom:36 }}>
+          // No fade-up class here: its animation would trap the archive pop-up inside this section.
+          <div style={{ marginBottom:36 }}>
             <SectionLabel light>Premium magic</SectionLabel>
             {plan === "premium" ? (
               <MyCharacters session={session} characters={characters.filter(c => c.parent_id)} onChanged={refreshCharacters} setToast={setToast}/>
