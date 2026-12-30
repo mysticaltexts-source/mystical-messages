@@ -341,6 +341,24 @@ function MagicShareModal({ variant, onShare, onDismiss }) {
   );
 }
 
+// Shown on the dashboard once a first text has gone out, until "Got it" is tapped.
+function SaveContactTip({ sharedNumber, onDone }) {
+  return (
+    <Card style={{ marginBottom:32, padding:"20px 22px", border:"2px solid rgba(201,147,58,0.5)" }}>
+      <div style={{ fontSize:15, fontWeight:600, color:T.ink, marginBottom:6 }}>📇 Make it look like it's really them</div>
+      <p style={{ fontSize:14, color:T.body, lineHeight:1.6, marginBottom: sharedNumber ? 8 : 14 }}>
+        Open the text on your phone, tap the number at the top, and save it as a contact, like "Santa Claus". The next text will show a name instead of a number.
+      </p>
+      {sharedNumber && (
+        <p style={{ fontSize:13, color:T.muted, lineHeight:1.6, marginBottom:14 }}>
+          Your own characters and the Mystical Messages Network share one number, so save that one as "Mystical Messages".
+        </p>
+      )}
+      <Btn small onClick={onDone}>Got it</Btn>
+    </Card>
+  );
+}
+
 function UpgradePrompt({ state, onUpgrade }) {
   const ended = state === "expired";
   return (
@@ -1288,6 +1306,8 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const [showMomentModal, setShowMomentModal] = useState(false);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const contactTipKey = `mm_contact_tip_done_${session.user.id}`;
+  const [contactTipDone, setContactTipDone] = useState(() => localStorage.getItem(contactTipKey) === "true");
 
   const plan = getEffectivePlan(profile);   // trial-aware: active trial counts as its plan level
   const credits = profile?.single_message_credits || 0;   // paid $0.99 single messages not used yet
@@ -1589,6 +1609,10 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
             </div>
             <Btn small onClick={onGoToSchedule}>See my scheduled messages</Btn>
           </div>
+        )}
+
+        {canSend && totalMessages > 0 && !contactTipDone && (
+          <SaveContactTip sharedNumber={plan === "premium"} onDone={() => { localStorage.setItem(contactTipKey, "true"); setContactTipDone(true); }}/>
         )}
 
         {!canSend && (
@@ -2564,6 +2588,14 @@ function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
     { id:"tooth_fairy", label:"Tooth Fairy", emoji:"🧚" },
     { id:"easter_bunny", label:"Easter Bunny", emoji:"🐰" },
   ];
+  // Every other character in this history (the Network, and your own, even archived
+  // ones) gets a button too. Your own characters all share one slug, so they go by name.
+  const filterId = c => c?.slug === "custom" ? `custom:${c.name.trim().toLowerCase()}` : c?.slug;
+  for (const { characters: c } of messages) {
+    if (c && !FILTERS.some(f => f.id === filterId(c))) {
+      FILTERS.push({ id: filterId(c), label: c.slug === "mms_network" ? "Network" : c.name, emoji: c.emoji });
+    }
+  }
 
   useEffect(() => { loadHistory(); }, []);
 
@@ -2575,7 +2607,7 @@ function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
   }
 
   const filtered = messages.filter(m => {
-    const matchChar   = filter === "all" || m.characters?.slug === filter;
+    const matchChar   = filter === "all" || filterId(m.characters) === filter;
     const matchSearch = search === "" || m.body.toLowerCase().includes(search.toLowerCase());
     return matchChar && matchSearch;
   });
