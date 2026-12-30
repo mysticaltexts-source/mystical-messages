@@ -150,15 +150,18 @@ const PLAN_FAILURES = [
   "Your current plan does not include this character.",
   "Your own characters come with Premium. Your plan no longer includes this one.",
 ];
-// Messages still waiting, plus ones refused because of the plan (status "failed").
+// Same idea, for one of your own characters that was archived. Also kept in sync.
+const ARCHIVED_FAILURE = "This character was archived before the message was due.";
+const isArchived = char => !!char?.parent_id && char.is_active === false;
+// Messages still waiting, plus ones refused because of the plan or an archived character.
 async function loadScheduled(userId) {
   const { data } = await supabase.from("messages")
-    .select("*, characters(name,emoji,required_plan,parent_id)")
+    .select("*, characters(name,emoji,required_plan,parent_id,is_active)")
     .eq("parent_id", userId).in("status", ["scheduled", "failed"]).not("scheduled_for", "is", null).order("scheduled_for");
   const rows = uniqueById(data);
   return {
     upcoming: rows.filter(m => m.status === "scheduled"),
-    unsent:   rows.filter(m => m.status === "failed" && PLAN_FAILURES.includes(m.error_message)),
+    unsent:   rows.filter(m => m.status === "failed" && [...PLAN_FAILURES, ARCHIVED_FAILURE].includes(m.error_message)),
   };
 }
 
@@ -341,6 +344,24 @@ function MagicShareModal({ variant, onShare, onDismiss }) {
   );
 }
 
+// Shown on the dashboard once a first text has gone out, until "Got it" is tapped.
+function SaveContactTip({ sharedNumber, onDone }) {
+  return (
+    <Card style={{ marginBottom:32, padding:"20px 22px", border:"2px solid rgba(201,147,58,0.5)" }}>
+      <div style={{ fontSize:15, fontWeight:600, color:T.ink, marginBottom:6 }}>📱 Make it look like it's really them</div>
+      <p style={{ fontSize:14, color:T.body, lineHeight:1.6, marginBottom: sharedNumber ? 8 : 14 }}>
+        Open the text on your phone, tap the number at the top, and save it as a contact, like "Santa Claus". The next text will show a name instead of a number.
+      </p>
+      {sharedNumber && (
+        <p style={{ fontSize:13, color:T.muted, lineHeight:1.6, marginBottom:14 }}>
+          Your own characters and the Mystical Messages Network share one number, so save that one as "Mystical Messages".
+        </p>
+      )}
+      <Btn small onClick={onDone}>Got it</Btn>
+    </Card>
+  );
+}
+
 function UpgradePrompt({ state, onUpgrade }) {
   const ended = state === "expired";
   return (
@@ -375,6 +396,18 @@ function PlanWarning({ char, text, onUpgrade, style={} }) {
     <div style={{ background:T.cream, border:`1.5px solid ${T.gold}`, borderRadius:10, padding:"12px 14px", ...style }}>
       <p style={{ fontSize:13, color:T.ink, lineHeight:1.6, marginBottom:10 }}>⚠️ {text}</p>
       <Btn small onClick={onUpgrade}>✦ {need === "basic" ? "Choose a plan" : `Upgrade to ${need === "premium" ? "Premium" : "Standard"}`}</Btn>
+    </div>
+  );
+}
+
+// Same box for an archived character, ending in a button that brings them back.
+function ArchivedWarning({ char, text, full, loading, onBringBack, style={} }) {
+  return (
+    <div style={{ background:T.cream, border:`1.5px solid ${T.gold}`, borderRadius:10, padding:"12px 14px", ...style }}>
+      <p style={{ fontSize:13, color:T.ink, lineHeight:1.6, marginBottom: full ? 0 : 10, overflowWrap:"anywhere" }}>
+        ⚠️ {text}{full && ` You already have ${MAX_CUSTOM_CHARACTERS} characters, so archive one on your dashboard first.`}
+      </p>
+      {!full && <Btn small onClick={onBringBack} loading={loading} style={{ whiteSpace:"normal" }}>✦ Bring {char.name} back</Btn>}
     </div>
   );
 }
@@ -1288,6 +1321,8 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const [showMomentModal, setShowMomentModal] = useState(false);
   const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const contactTipKey = `mm_contact_tip_done_${session.user.id}`;
+  const [contactTipDone, setContactTipDone] = useState(() => localStorage.getItem(contactTipKey) === "true");
 
   const plan = getEffectivePlan(profile);   // trial-aware: active trial counts as its plan level
   const credits = profile?.single_message_credits || 0;   // paid $0.99 single messages not used yet
@@ -1295,7 +1330,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const tState = trialState(profile);
   const isBasic = isBasicPlan(profile);
   const historyLocked = isHistoryLocked(profile);
-  const wontSend = scheduled.upcoming.filter(m => !canScheduleAt(profile, m.characters, new Date(m.scheduled_for))).length;
+  const wontSend = scheduled.upcoming.filter(m => isArchived(m.characters) || !canScheduleAt(profile, m.characters, new Date(m.scheduled_for))).length;
   const userName = profile?.full_name?.split(" ")[0] || "there";
 
   // Time-of-day greeting from the device's local time (morning until 12pm,
@@ -1584,11 +1619,15 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
           <div style={{ marginBottom:28, background:T.warmWhite, border:`2px solid ${T.gold}`, borderRadius:14, padding:"16px 20px", textAlign:"center" }}>
             <div style={{ fontSize:15, fontWeight:600, color:T.ink, marginBottom:4 }}>⚠️ Scheduled messages need your attention</div>
             <div style={{ fontSize:13, color:T.body, lineHeight:1.6, marginBottom:12 }}>
-              {wontSend > 0 && <div>{wontSend} won't send on your current plan.</div>}
+              {wontSend > 0 && <div>{wontSend} won't send yet. Tap below to see why.</div>}
               {scheduled.unsent.length > 0 && <div>{scheduled.unsent.length} didn't send. We saved {scheduled.unsent.length === 1 ? "it" : "them"} for you.</div>}
             </div>
             <Btn small onClick={onGoToSchedule}>See my scheduled messages</Btn>
           </div>
+        )}
+
+        {canSend && totalMessages > 0 && !contactTipDone && (
+          <SaveContactTip sharedNumber={plan === "premium"} onDone={() => { localStorage.setItem(contactTipKey, "true"); setContactTipDone(true); }}/>
         )}
 
         {!canSend && (
@@ -1922,7 +1961,7 @@ function MyCharacters({ session, characters, onChanged, setToast }) {
           <div onClick={e => e.stopPropagation()} style={{ background:T.warmWhite, borderRadius:20, padding:32, maxWidth:360, width:"100%", textAlign:"center", animation:"fadeUp 0.3s ease" }}>
             <div style={{ fontSize:32, marginBottom:12 }}>{archiving.emoji}</div>
             <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:20, color:T.ink, marginBottom:10 }}>Archive {archiving.name}?</h3>
-            <p style={{ fontSize:14, color:T.muted, lineHeight:1.7, marginBottom:22 }}>You won't be able to pick them any more, and messages already scheduled from them won't send. Past messages stay in your history.</p>
+            <p style={{ fontSize:14, color:T.muted, lineHeight:1.7, marginBottom:22 }}>You won't be able to pick them any more, and messages already scheduled from them won't send unless you bring them back. Past messages stay in your history.</p>
             <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
               <Btn variant="danger" onClick={() => archive(archiving)} loading={saving}>Yes, archive</Btn>
               <Btn onClick={() => setArchiving(null)}>Keep them</Btn>
@@ -2564,6 +2603,14 @@ function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
     { id:"tooth_fairy", label:"Tooth Fairy", emoji:"🧚" },
     { id:"easter_bunny", label:"Easter Bunny", emoji:"🐰" },
   ];
+  // Every other character in this history (the Network, and your own, even archived
+  // ones) gets a button too. Your own characters all share one slug, so they go by name.
+  const filterId = c => c?.slug === "custom" ? `custom:${c.name.trim().toLowerCase()}` : c?.slug;
+  for (const { characters: c } of messages) {
+    if (c && !FILTERS.some(f => f.id === filterId(c))) {
+      FILTERS.push({ id: filterId(c), label: c.slug === "mms_network" ? "Network" : c.name, emoji: c.emoji });
+    }
+  }
 
   useEffect(() => { loadHistory(); }, []);
 
@@ -2575,7 +2622,7 @@ function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
   }
 
   const filtered = messages.filter(m => {
-    const matchChar   = filter === "all" || m.characters?.slug === filter;
+    const matchChar   = filter === "all" || filterId(m.characters) === filter;
     const matchSearch = search === "" || m.body.toLowerCase().includes(search.toLowerCase());
     return matchChar && matchSearch;
   });
@@ -2818,6 +2865,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   const [toast, setToast]         = useState(null);
   const [saving, setSaving]       = useState(false);
   const [deleteId, setDeleteId]   = useState(null);
+  const [bringingBack, setBringingBack] = useState(null); // id of the archived character being brought back
 
   useEffect(() => { loadData(); }, []);
 
@@ -2835,6 +2883,23 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   // already fail. $0.99 single messages cannot be scheduled.
   function isLocked(char) {
     return !canScheduleAt(profile, char, new Date());
+  }
+
+  const customFull = characters.filter(c => c.parent_id).length >= MAX_CUSTOM_CHARACTERS;
+
+  // Un-archives a character. The database checks Premium and the limit too; a change
+  // blocked by the Premium rule returns no error, only zero changed rows.
+  async function bringBack(id, char) {
+    setBringingBack(id);
+    try {
+      const { data, error } = await supabase.from("characters").update({ is_active:true }).eq("id", id).select("id");
+      if (error || !data?.length) throw error || new Error("not changed");
+      setToast(`${char.emoji} ${char.name} is back!`);
+    } catch (_) {
+      setToast("Sorry, that didn't work. Please try again.");
+    }
+    await loadData();
+    setBringingBack(null);
   }
 
   // Puts an unsent message back through the date step with its text filled in.
@@ -3046,6 +3111,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
             </div>
             {upcoming.map((msg,i) => {
               const due = new Date(msg.scheduled_for);
+              const archived = isArchived(msg.characters);
               const warn = !canScheduleAt(profile, msg.characters, due);
               return (
               <div key={msg.id} style={{ background:T.warmWhite, border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", borderRadius:14, padding:"14px 16px", marginBottom:10, animation:`fadeUp 0.4s ${i*0.07}s ease both` }}>
@@ -3064,9 +3130,15 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                   onMouseLeave={e => e.currentTarget.style.color=T.muted}
                 >✕</button>
                 </div>
-                {warn && (
+                {archived && !isLocked(msg.characters) ? (
+                  <ArchivedWarning char={msg.characters} full={customFull} loading={bringingBack === msg.character_id} style={{ marginTop:12 }}
+                    onBringBack={() => bringBack(msg.character_id, msg.characters)}
+                    text={`This won't send because ${msg.characters.name} is archived. Bring them back before it's due and it will.`}/>
+                ) : warn && (
                   <PlanWarning char={msg.characters} onUpgrade={onGoToBilling} style={{ marginTop:12 }}
-                    text={canScheduleAt(profile, msg.characters, new Date())
+                    text={archived
+                      ? `This won't send: ${msg.characters.name} is archived and comes with Premium. Upgrade, then bring them back.`
+                      : canScheduleAt(profile, msg.characters, new Date())
                       ? "Your free trial ends before this is due, so it won't send. Choose a plan before then and it will."
                       : `This won't send: ${msg.characters?.name} isn't in your current plan. Upgrade before it's due and it will.`}/>
                 )}
@@ -3094,11 +3166,17 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                   <p style={{ fontSize:13, color:T.body, lineHeight:1.6, margin:"10px 0 12px", overflowWrap:"anywhere" }}>{msg.body}</p>
                   {locked ? (
                     <PlanWarning char={msg.characters} onUpgrade={onGoToBilling}
-                      text={`This didn't send because your plan didn't include ${msg.characters?.name}. Upgrade, then pick a new time.`}/>
+                      text={isArchived(msg.characters)
+                        ? `This didn't send. ${msg.characters.name} is archived and comes with Premium. Upgrade, then bring them back.`
+                        : `This didn't send because your plan didn't include ${msg.characters?.name}. Upgrade, then pick a new time.`}/>
                   ) : char ? (
                     <Btn small onClick={() => pickNewTime(msg, char)} style={{ marginRight:10 }}>📅 Pick a new time</Btn>
+                  ) : isArchived(msg.characters) ? (
+                    <ArchivedWarning char={msg.characters} full={customFull} loading={bringingBack === msg.character_id}
+                      onBringBack={() => bringBack(msg.character_id, msg.characters)}
+                      text={`This didn't send because ${msg.characters.name} is archived. Bring them back, then pick a new time.`}/>
                   ) : (
-                    <p style={{ fontSize:13, color:T.muted }}>This character has been archived.</p>
+                    <p style={{ fontSize:13, color:T.muted }}>This character isn't available any more.</p>
                   )}
                   <Btn variant="danger" small onClick={() => setDeleteId(msg.id)} style={{ marginTop:10 }}>Delete</Btn>
                 </div>
