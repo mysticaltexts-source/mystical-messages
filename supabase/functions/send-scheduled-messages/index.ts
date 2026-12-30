@@ -23,7 +23,7 @@ const BATCH_SIZE        = 50;
 const MISSED_AFTER_MS   = 6 * 60 * 60 * 1000;  // older than 6h → "missed", not sent
 const STUCK_AFTER_MS    = 10 * 60 * 1000;      // 'sending' for 10+ min → interrupted
 
-// Keep in sync with FLAGGED_TERMS in src/App.jsx.
+// Keep in sync with FLAGGED_TERMS in src/App.jsx (and send-message).
 const FLAGGED_TERMS = [
   "fuck","fucking","shit","bitch","bastard","ass","asshole","dick","cock","pussy","cunt","whore","slut",
   "sex","sexy","nude","naked","porn",
@@ -85,6 +85,9 @@ serve(async (req) => {
 
     const profiles = new Map<string, any>();
     const characters = new Map<string, any>();
+    // The shared number custom characters text from. Looked up once per run, and
+    // only if a custom character is due. undefined = not looked up yet.
+    let networkNumber: string | null | undefined;
     let sent = 0, failed = 0;
 
     for (const msg of claimed ?? []) {
@@ -124,12 +127,50 @@ serve(async (req) => {
         // ── 6. Character + plan level ──
         if (!characters.has(msg.character_id)) {
           const { data } = await supabase.from("characters")
-            .select("twilio_number, required_plan")
+            .select("name, emoji, twilio_number, required_plan, parent_id, is_active")
             .eq("id", msg.character_id).single();
           characters.set(msg.character_id, data);
         }
         const character = characters.get(msg.character_id);
         if (!character) { await fail(msg.id, "Character not found."); failed++; continue; }
+
+        // What actually gets texted, and from which number. Custom characters change both.
+        let fromNumber = character.twilio_number;
+        let textBody   = msg.body;
+
+        // Custom characters (parent_id is set): only their owner can use them, only
+        // while active, and only on Premium.
+        if (character.parent_id) {
+          if (character.parent_id !== msg.parent_id) {
+            await fail(msg.id, "This character isn't available on your account.");
+            failed++; continue;
+          }
+          if (!character.is_active) {
+            await fail(msg.id, "This character was archived before the message was due.");
+            failed++; continue;
+          }
+          if (plan !== "premium") {
+            await fail(msg.id, "Your own characters come with Premium. Your plan no longer includes this one.");
+            failed++; continue;
+          }
+          const nameReason = screenMessage(character.name);
+          if (nameReason) {
+            await fail(msg.id, `Blocked character name: ${nameReason}.`, { flagged: true, flagged_reason: nameReason });
+            failed++; continue;
+          }
+          if (networkNumber === undefined) {
+            const { data: network } = await supabase.from("characters")
+              .select("twilio_number")
+              .eq("slug", "mms_network").is("parent_id", null).single();
+            networkNumber = network?.twilio_number ?? null;
+          }
+          if (!networkNumber) {
+            await fail(msg.id, "The Mystical Messages Network number is not set up.");
+            failed++; continue;
+          }
+          fromNumber = networkNumber;
+          textBody   = `${character.emoji} ${character.name} here! ${msg.body}`;
+        }
 
         if ((planRank[plan] ?? 0) < (planRank[character.required_plan] ?? 0)) {
           await fail(msg.id, "Your current plan does not include this character.");
@@ -146,9 +187,9 @@ serve(async (req) => {
               "Content-Type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({
-              From: character.twilio_number,
+              From: fromNumber,
               To:   profile.phone_number,   // the parent's own phone — always
-              Body: msg.body,
+              Body: textBody,
             }),
           },
         );
@@ -163,6 +204,7 @@ serve(async (req) => {
         await supabase.from("messages")
           .update({
             status: "sent",
+            body: textBody,   // the full text, including a custom character's introduction
             sent_at: new Date().toISOString(),
             twilio_sid: twilioData.sid,
             error_message: null,

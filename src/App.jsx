@@ -80,6 +80,28 @@ const PLAN_RANK = { free: 0, trial: 1, basic: 2, standard: 3, premium: 4 };
 // A $0.99 single message works with any one of these three built-in characters.
 const BIG_THREE = ["santa", "tooth_fairy", "easter_bunny"];
 
+/* ─── CUSTOM CHARACTERS (Premium) ───
+   A character with a parent_id was built by that account. It needs Premium, texts
+   from the shared Mystical Messages Network number, and introduces itself. The
+   database enforces the limit of 5 and the 30-letter name; these match it. */
+const MAX_CUSTOM_CHARACTERS = 5;
+const CHARACTER_NAME_MAX = 30;
+const CHARACTER_EMOJIS = ["🧙","🧜","🦄","🐉","🧞","🧝","👑","🦸","🤖","👻","🎃","🦃","💘","🍀","⛄","🌙","⭐","🦖"];
+
+// The start of every text from a custom character ("" for the built-in ones).
+// Must match the introduction built in both send Edge Functions.
+function characterIntro(char) {
+  return char?.parent_id ? `${char.emoji} ${char.name} here! ` : "";
+}
+
+// Built-in characters first, then this person's own active ones.
+async function loadCharacters(userId) {
+  const { data } = await supabase.from("characters").select("*")
+    .or(`parent_id.is.null,parent_id.eq.${userId}`).eq("is_active", true).order("created_at");
+  const rows = data || [];
+  return [...rows.filter(c => !c.parent_id), ...rows.filter(c => c.parent_id)];
+}
+
 /* ─── EFFECTIVE PLAN (trial-aware) ───
    A trial (the public 14-day one or a redeemed invite code) is stored on the
    profile as trial_ends_at + trial_plan, while profile.plan stays "free".
@@ -280,13 +302,13 @@ function UpgradePrompt({ state, onUpgrade }) {
   );
 }
 
-function LockedFeature({ title, text, onUpgrade }) {
+function LockedFeature({ title, text, onUpgrade, cta = "✦ See Standard" }) {
   return (
     <div style={{ background:T.warmWhite, border:`1.5px solid ${T.gold}`, borderRadius:16, padding:"24px 22px", textAlign:"center" }}>
       <div style={{ fontSize:28, marginBottom:8 }}>🔒</div>
       <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:17, fontWeight:700, color:T.ink, marginBottom:6 }}>{title}</h3>
       <p style={{ fontSize:14, color:T.body, fontFamily:"'Lora',serif", lineHeight:1.7, maxWidth:420, margin:"0 auto 14px" }}>{text}</p>
-      <Btn onClick={onUpgrade}>✦ See Standard</Btn>
+      <Btn onClick={onUpgrade}>{cta}</Btn>
     </div>
   );
 }
@@ -1240,8 +1262,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   }, [composing, activeChar]);
 
   async function loadData() {
-    const { data: chars } = await supabase.from("characters").select("*").is("parent_id", null).eq("is_active", true);
-    setCharacters(chars || []);
+    setCharacters(await loadCharacters(session.user.id));
 
     const { data: kids } = await supabase.from("children").select("*").eq("parent_id", session.user.id).order("created_at");
     setChildren(kids || []);
@@ -1252,6 +1273,14 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
 
     const { count } = await supabase.from("messages").select("*", { count:"exact", head:true }).eq("parent_id", session.user.id).eq("status","sent");
     setTotalMessages(count ?? 0);
+  }
+
+  // After a character is added, edited or archived. Keeps an open composer in step
+  // (new name shown, or closed if that character was archived).
+  async function refreshCharacters() {
+    const rows = await loadCharacters(session.user.id);
+    setCharacters(rows);
+    setActiveChar(cur => cur && (rows.find(c => c.id === cur.id) || null));
   }
 
   // Either pop-up's "Leave an honest review" button: close it and open the review screen.
@@ -1274,6 +1303,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
 
   function canUse(char) {
     if (TEST_MODE) return true;
+    if (char.parent_id) return plan === "premium"; // your own characters need Premium
     if (plan === "free") return credits > 0 && BIG_THREE.includes(char.slug); // single message: one send from one of the big three
     return (PLAN_RANK[plan] || 0) >= (PLAN_RANK[char.required_plan] || 0);
   }
@@ -1372,7 +1402,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
         });
       }
       await supabase.from("messages").update({ flagged: !!flagReason, flagged_reason: flagReason || null })
-        .eq("parent_id", session.user.id).eq("body", msgText).eq("status", "sent").is("is_ohcrap", false)
+        .eq("parent_id", session.user.id).eq("body", characterIntro(activeChar) + msgText).eq("status", "sent").is("is_ohcrap", false)
         .order("created_at", { ascending: false }).limit(1);
       logEvent(session.user.id, "message_sent", { character: activeChar.slug, is_ohcrap: false, flagged: !!flagReason });
       analytics.trackEvent("message_sent", { character: activeChar.slug, oh_crap: false }); // HeyCatch funnel
@@ -1588,6 +1618,11 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
                 onFocus={e => e.target.style.borderColor=T.gold}
                 onBlur={e => e.target.style.borderColor="rgba(201,147,58,0.2)"}
               />
+              {activeChar.parent_id && (
+                <div style={{ marginTop:8, fontSize:12, color:T.muted, lineHeight:1.6 }}>
+                  Your message will start with: <strong style={{ color:T.ink }}>{characterIntro(activeChar)}</strong>
+                </div>
+              )}
               {screenMessage(msgText) && (
                 <div style={{ marginTop:10, padding:"10px 14px", borderRadius:8, background:"rgba(180,60,60,0.07)", border:"1px solid rgba(180,60,60,0.25)", fontSize:13, color:"#b43c3c" }}>
                   ⚠️ {screenMessage(msgText)} — please edit before sending.
@@ -1596,11 +1631,23 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
               <div style={{ display:"flex", gap:10, marginTop:12, alignItems:"center" }}>
                 <Btn onClick={sendMessage} disabled={!msgText.trim() || !!screenMessage(msgText)} loading={sending}>✦ Send to My Phone</Btn>
                 <Btn variant="outline" small onClick={() => { setComposing(false); setActiveChar(null); }}>Cancel</Btn>
-                <span style={{ fontSize:12, color:T.muted, marginLeft:"auto" }}>{msgText.length}/320</span>
+                <span style={{ fontSize:12, color:T.muted, marginLeft:"auto" }}>{characterIntro(activeChar).length + msgText.length}/320</span>
               </div>
             </div>
           )}
         </div>
+
+        {plan !== "free" && (
+          // No fade-up class here: its animation would trap the archive pop-up inside this section.
+          <div style={{ marginBottom:36 }}>
+            <SectionLabel light>Premium magic</SectionLabel>
+            {plan === "premium" ? (
+              <MyCharacters session={session} characters={characters.filter(c => c.parent_id)} onChanged={refreshCharacters} setToast={setToast}/>
+            ) : (
+              <LockedFeature title="Build your own character comes with Premium" text="Give them a name and an emoji, then text as them any time." cta="✦ See Premium" onUpgrade={onGoToBilling}/>
+            )}
+          </div>
+        )}
 
         {/* Schedule CTA — only for plans that can schedule (not $0.99-credit-only accounts) */}
         {plan !== "free" && (
@@ -1681,6 +1728,127 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
 
       {toast && <Toast message={toast} onDone={() => setToast(null)}/>}
     </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   MY CHARACTERS (dashboard section, Premium)
+   There is no delete: archiving hides a character and frees its slot, while past
+   messages keep their name.
+══════════════════════════════════════ */
+function MyCharacters({ session, characters, onChanged, setToast }) {
+  const [editing, setEditing] = useState(null);   // null, "new", or a character id
+  const [form, setForm]       = useState({ name:"", emoji:CHARACTER_EMOJIS[0] });
+  const [saving, setSaving]   = useState(false);
+  const [archiving, setArchiving] = useState(null); // the character being confirmed
+
+  const full = characters.length >= MAX_CUSTOM_CHARACTERS;
+  const name = form.name.trim();
+  const nameReason = screenMessage(name);
+
+  function openNew() { setForm({ name:"", emoji:CHARACTER_EMOJIS[0] }); setEditing("new"); }
+  function openEdit(char) { setForm({ name:char.name, emoji:char.emoji }); setEditing(char.id); }
+
+  // Runs one database change. An update blocked by the Premium rule returns no
+  // error, only zero changed rows, so that is checked too.
+  async function run(request, doneMessage) {
+    setSaving(true);
+    try {
+      const { data, error } = await request;
+      if (error && error.code !== "42501") throw error;
+      if (error || !data?.length) throw new Error("Your own characters come with Premium.");
+      setToast(doneMessage);
+      setEditing(null); setArchiving(null);
+      await onChanged();
+    } catch (err) {
+      setToast(err.message);
+    } finally { setSaving(false); }
+  }
+
+  function save() {
+    if (!name || nameReason) return;
+    const values = { name, emoji:form.emoji };
+    const table = supabase.from("characters");
+    if (editing === "new") run(table.insert({ ...values, parent_id:session.user.id }).select("id"), `${form.emoji} ${name} is ready!`);
+    else run(table.update(values).eq("id", editing).select("id"), `${form.emoji} ${name} updated!`);
+  }
+
+  function archive(char) {
+    run(supabase.from("characters").update({ is_active:false }).eq("id", char.id).select("id"), `${char.emoji} ${char.name} archived.`);
+  }
+
+  // Keep a saved emoji selectable even if it is not in our list.
+  const emojis = CHARACTER_EMOJIS.includes(form.emoji) ? CHARACTER_EMOJIS : [form.emoji, ...CHARACTER_EMOJIS];
+
+  return (
+    <>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
+        <h3 style={{ fontFamily:"'Playfair Display', serif", fontSize:19, fontWeight:700, color:T.warmWhite }}>My characters</h3>
+        <span style={{ fontSize:12, color:"rgba(244,238,226,0.6)" }}>{characters.length} of {MAX_CUSTOM_CHARACTERS} used</span>
+      </div>
+
+      <Card dark>
+        {characters.length === 0 && editing === null && (
+          <p style={{ fontSize:14, color:T.body, fontFamily:"'Lora',serif", lineHeight:1.7, marginBottom:16 }}>
+            Build a character of your own. They text from the Mystical Messages Network number and always say who they are.
+          </p>
+        )}
+
+        {characters.map(char => (
+          <div key={char.id} style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap", paddingBottom:14, marginBottom:14, borderBottom:"1px solid rgba(201,147,58,0.15)" }}>
+            <EmojiBadge emoji={char.emoji} size={42}/>
+            <div style={{ flex:1, minWidth:110, fontSize:14, fontWeight:600, color:T.ink, overflowWrap:"anywhere" }}>{char.name}</div>
+            <div style={{ display:"flex", gap:8 }}>
+              <Btn variant="outline" small onClick={() => openEdit(char)}>Edit</Btn>
+              <Btn variant="danger" small onClick={() => setArchiving(char)}>Archive</Btn>
+            </div>
+          </div>
+        ))}
+
+        {editing === null ? (
+          full
+            ? <p style={{ fontSize:13, color:T.muted, lineHeight:1.6 }}>You can have up to {MAX_CUSTOM_CHARACTERS} characters. Archive one to make room for another.</p>
+            : <Btn onClick={openNew}>+ Create a character</Btn>
+        ) : (
+          <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
+            <Input label={editing === "new" ? "Character name" : "New name"} value={form.name}
+              onChange={v => setForm(f => ({ ...f, name:v.slice(0, CHARACTER_NAME_MAX) }))}
+              placeholder="e.g. Merlin" hint={`${form.name.length}/${CHARACTER_NAME_MAX}`} error={nameReason && `${nameReason}. Please pick another name.`}/>
+            <div>
+              <div style={{ fontSize:13, fontWeight:500, color:T.body, marginBottom:10 }}>Pick an emoji</div>
+              <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                {emojis.map(e => (
+                  <button key={e} aria-label={`Use ${e}`} aria-pressed={form.emoji===e} onClick={() => setForm(f => ({ ...f, emoji:e }))} style={{ width:44, height:44, borderRadius:"50%", fontSize:22, border:`2px solid ${form.emoji===e ? T.gold : "rgba(201,147,58,0.2)"}`, background: form.emoji===e ? T.goldPale : T.cream, cursor:"pointer" }}>{e}</button>
+                ))}
+              </div>
+            </div>
+            {name && !nameReason && (
+              <div style={{ fontSize:13, color:T.muted, lineHeight:1.6 }}>
+                Their messages will start with: <strong style={{ color:T.ink }}>{form.emoji} {name} here!</strong>
+              </div>
+            )}
+            <div style={{ display:"flex", gap:10 }}>
+              <Btn onClick={save} disabled={!name || !!nameReason} loading={saving}>✦ {editing === "new" ? "Create" : "Save"}</Btn>
+              <Btn variant="outline" onClick={() => setEditing(null)}>Cancel</Btn>
+            </div>
+          </div>
+        )}
+      </Card>
+
+      {archiving && (
+        <div style={{ position:"fixed", inset:0, background:"rgba(13,27,42,0.7)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:200, padding:24 }} onClick={() => setArchiving(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ background:T.warmWhite, borderRadius:20, padding:32, maxWidth:360, width:"100%", textAlign:"center", animation:"fadeUp 0.3s ease" }}>
+            <div style={{ fontSize:32, marginBottom:12 }}>{archiving.emoji}</div>
+            <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:20, color:T.ink, marginBottom:10 }}>Archive {archiving.name}?</h3>
+            <p style={{ fontSize:14, color:T.muted, lineHeight:1.7, marginBottom:22 }}>You won't be able to pick them any more, and messages already scheduled from them won't send. Past messages stay in your history.</p>
+            <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
+              <Btn variant="danger" onClick={() => archive(archiving)} loading={saving}>Yes, archive</Btn>
+              <Btn onClick={() => setArchiving(null)}>Keep them</Btn>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -2353,7 +2521,7 @@ function HistoryScreen({ session, profile, onGoToBilling, onBack, menuItems }) {
         </div>
 
         <div className="fade-up-1" style={{ display:"flex", gap:0, background:T.warmWhite, border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", borderRadius:14, overflow:"hidden", marginBottom:24 }}>
-          {[{ label:"Total sent", value:messages.length },{ label:"Characters", value: new Set(messages.map(m=>m.characters?.slug)).size },].map((s,i) => (
+          {[{ label:"Total sent", value:messages.length },{ label:"Characters", value: new Set(messages.map(m=>m.character_id)).size },].map((s,i) => (
             <div key={i} style={{ flex:1, padding:"16px 20px", textAlign:"center", borderRight: i<1 ? "1px solid rgba(201,147,58,0.12)" : "none" }}>
               <div style={{ fontFamily:"'Playfair Display',serif", fontSize:26, fontWeight:700, color:T.gold }}>{s.value}</div>
               <div style={{ fontSize:12, color:T.muted, marginTop:2 }}>{s.label}</div>
@@ -2570,8 +2738,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   useEffect(() => { loadData(); }, []);
 
   async function loadData() {
-    const { data: chars } = await supabase.from("characters").select("*").is("parent_id",null).eq("is_active",true);
-    setCharacters(chars || []);
+    setCharacters(await loadCharacters(session.user.id));
     const { data: kids } = await supabase.from("children").select("*").eq("parent_id",session.user.id);
     setChildren(kids || []);
     if (kids?.length > 0) setSelectedChild(kids[0]);
@@ -2667,15 +2834,19 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               </div>
             ) : (
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:12 }}>
-              {characters.map(char => (
-                <button key={char.id} onClick={() => { setSelectedChar(char); setStep(2); }} style={{ padding:"22px 18px", borderRadius:16, textAlign:"center", cursor:"pointer", border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", background:T.warmWhite, transition:"all 0.2s" }}
+              {characters.map(char => {
+                const locked = !TEST_MODE && !!char.parent_id && getEffectivePlan(profile) !== "premium"; // your own characters need Premium
+                return (
+                <button key={char.id} onClick={() => { if (locked) { onGoToBilling(); return; } setSelectedChar(char); setStep(2); }} style={{ position:"relative", padding:"22px 18px", borderRadius:16, textAlign:"center", cursor:"pointer", border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", background:T.warmWhite, transition:"all 0.2s" }}
                   onMouseEnter={e => e.currentTarget.style.borderColor=T.gold}
                   onMouseLeave={e => e.currentTarget.style.borderColor="rgba(201,147,58,0.5)"}
                 >
-                  <EmojiBadge emoji={char.emoji} size={56} style={{ display:"flex", margin:"0 auto 10px" }}/>
+                  {locked && <div style={{ position:"absolute", top:8, right:8, background:T.gold, color:T.midnight, fontSize:9, fontWeight:700, padding:"2px 6px", borderRadius:100 }}>UPGRADE</div>}
+                  <EmojiBadge emoji={char.emoji} size={56} soft={locked} style={{ display:"flex", margin:"0 auto 10px" }}/>
                   <div style={{ fontSize:14, fontWeight:600, color:T.ink }}>{char.name}</div>
                 </button>
-              ))}
+                );
+              })}
             </div>
             )}
           </div>
@@ -2700,7 +2871,12 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
             </div>
             <textarea value={msgText} onChange={e => setMsgText(e.target.value)} placeholder={`Write your message as ${selectedChar.name}…`} rows={5}
               style={{ width:"100%", padding:14, borderRadius:12, border:"1.5px solid rgba(201,147,58,0.2)", fontSize:14, color:T.ink, background:T.warmWhite, resize:"vertical", fontFamily:"'Lora',serif", lineHeight:1.65, outline:"none" }}/>
-            <div style={{ fontSize:12, color:"rgba(244,238,226,0.55)", textAlign:"right", marginTop:5 }}>{msgText.length}/320</div>
+            <div style={{ fontSize:12, color:"rgba(244,238,226,0.55)", textAlign:"right", marginTop:5 }}>{characterIntro(selectedChar).length + msgText.length}/320</div>
+            {selectedChar.parent_id && (
+              <div style={{ marginTop:4, fontSize:12, color:"rgba(244,238,226,0.6)", lineHeight:1.6 }}>
+                Your message will start with: <strong style={{ color:T.warmWhite }}>{characterIntro(selectedChar)}</strong>
+              </div>
+            )}
             <div style={{ display:"flex", gap:10, marginTop:16 }}>
               <Btn onClick={() => setStep(3)} disabled={!msgText.trim()}>Next: Set delivery time →</Btn>
               <Btn variant="outline" onClick={() => setStep(1)}>← Back</Btn>

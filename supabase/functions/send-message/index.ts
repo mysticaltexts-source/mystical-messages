@@ -11,6 +11,25 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 // The three built-in characters a $0.99 single message can use.
 const BIG_THREE = ["santa", "tooth_fairy", "easter_bunny"];
 
+// Keep in sync with FLAGGED_TERMS in src/App.jsx (and send-scheduled-messages).
+// Used here for custom characters only.
+const FLAGGED_TERMS = [
+  "fuck","fucking","shit","bitch","bastard","ass","asshole","dick","cock","pussy","cunt","whore","slut",
+  "sex","sexy","nude","naked","porn",
+  "rape","kill yourself","kys","suicide",
+  "drugs","cocaine","meth","heroin","weed","marijuana","alcohol","beer","wine","vodka",
+  "gun","weapon","bomb","terrorist","violence","abuse","molest","predator",
+];
+
+function screenMessage(text: string): string | null {
+  const lower = text.toLowerCase();
+  const hit = FLAGGED_TERMS.find((t) => {
+    const escaped = t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`\\b${escaped}\\b`).test(lower);
+  });
+  return hit ? `"${hit}" isn't something a magical character can say` : null;
+}
+
 serve(async (req) => {
   // Set when a single-message credit was used for this request, so we can give it
   // back if the text does not go out.
@@ -95,7 +114,7 @@ serve(async (req) => {
     // ── 6. Load the character (we need their Twilio sender number) ──
     const { data: character, error: charError } = await supabase
       .from("characters")
-      .select("name, emoji, slug, twilio_number, required_plan")
+      .select("name, emoji, slug, twilio_number, required_plan, parent_id, is_active")
       .eq("id", character_id)
       .single();
 
@@ -117,6 +136,49 @@ serve(async (req) => {
       (profile.plan && profile.plan !== "free") ? profile.plan
       : trialActive ? (profile.trial_plan || "standard")
       : "free";
+
+    // What actually gets texted, and from which number. Custom characters change both.
+    let fromNumber = character.twilio_number;
+    let textBody   = body;
+
+    // Custom characters (parent_id is set): only their owner can use them, only
+    // while active, and only on Premium. This runs before the single-message credit
+    // below, so a $0.99 credit is never spent on one.
+    if (character.parent_id) {
+      const refuse = (error: string, status = 403) =>
+        new Response(JSON.stringify({ error }), { status, headers });
+
+      if (character.parent_id !== user.id) {
+        return refuse("This character isn't available on your account.");
+      }
+      if (!character.is_active) {
+        return refuse("This character has been archived. Pick another one to send your message.");
+      }
+      if (effectivePlan !== "premium") {
+        return refuse("Your own characters come with Premium. Please upgrade to use this one.");
+      }
+      const nameReason = screenMessage(character.name);
+      if (nameReason) {
+        return refuse(`Please rename this character: ${nameReason}.`);
+      }
+      const bodyReason = screenMessage(body);
+      if (bodyReason) {
+        return refuse(`Please edit your message: ${bodyReason}.`);
+      }
+
+      // They text from the shared Mystical Messages Network number and say who they are.
+      const { data: network } = await supabase
+        .from("characters")
+        .select("twilio_number")
+        .eq("slug", "mms_network")
+        .is("parent_id", null)
+        .single();
+      if (!network?.twilio_number) {
+        return refuse("Your characters can't send right now. Please try again later.", 500);
+      }
+      fromNumber = network.twilio_number;
+      textBody   = `${character.emoji} ${character.name} here! ${body}`;
+    }
 
     // No plan and no active trial: the only way to send is a $0.99 single-message
     // credit, good for ONE message from any one of the three built-in characters.
@@ -160,9 +222,9 @@ serve(async (req) => {
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: new URLSearchParams({
-          From: character.twilio_number,   // e.g. Santa's dedicated number
+          From: fromNumber,                // e.g. Santa's dedicated number
           To:   profile.phone_number,      // the parent's own phone — always
-          Body: body,
+          Body: textBody,
         }),
       }
     );
@@ -180,7 +242,7 @@ serve(async (req) => {
         parent_id:    user.id,
         child_id:     child_id || null,
         character_id: character_id,
-        body:         body,
+        body:         textBody,
         status:       "failed",
         is_ohcrap:    is_ohcrap,
         error_message: twilioData.message || "Twilio error",
@@ -197,7 +259,7 @@ serve(async (req) => {
       parent_id:    user.id,
       child_id:     child_id || null,
       character_id: character_id,
-      body:         body,
+      body:         textBody,
       status:       "sent",
       is_ohcrap:    is_ohcrap,
       sent_at:      new Date().toISOString(),
