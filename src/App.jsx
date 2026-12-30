@@ -1387,6 +1387,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
     const rows = await loadCharacters(session.user.id);
     setCharacters(rows);
     setActiveChar(cur => cur && (rows.find(c => c.id === cur.id) || null));
+    setScheduled(await loadScheduled(session.user.id)); // archiving changes which ones will send
   }
 
   // Either pop-up's "Leave an honest review" button: close it and open the review screen.
@@ -1862,6 +1863,18 @@ function MyCharacters({ session, characters, onChanged, setToast }) {
   const [form, setForm]       = useState({ name:"", emoji:CHARACTER_EMOJIS[0] });
   const [saving, setSaving]   = useState(false);
   const [archiving, setArchiving] = useState(null); // the character being confirmed
+  const [archived, setArchived]   = useState([]);
+  const [showArchived, setShowArchived] = useState(false);
+  const [bringingBack, setBringingBack] = useState(null); // id of the archived character being brought back
+
+  // Reload the archived list whenever a character is added, archived or brought back.
+  const activeIds = characters.map(c => c.id).join();
+  useEffect(() => {
+    let current = true;
+    supabase.from("characters").select("id,name,emoji").eq("parent_id", session.user.id).eq("is_active", false).order("name")
+      .then(({ data }) => { if (current) setArchived(data || []); });
+    return () => { current = false; };
+  }, [activeIds]);
 
   const full = characters.length >= MAX_CUSTOM_CHARACTERS;
   const name = form.name.trim();
@@ -1898,6 +1911,12 @@ function MyCharacters({ session, characters, onChanged, setToast }) {
     run(supabase.from("characters").update({ is_active:false }).eq("id", char.id).select("id"), `${char.emoji} ${char.name} archived.`);
   }
 
+  async function bringBack(char) {
+    setBringingBack(char.id);
+    await run(supabase.from("characters").update({ is_active:true }).eq("id", char.id).select("id"), `${char.emoji} ${char.name} is back!`);
+    setBringingBack(null);
+  }
+
   // Keep a saved emoji selectable even if it is not in our list.
   const emojis = CHARACTER_EMOJIS.includes(form.emoji) ? CHARACTER_EMOJIS : [form.emoji, ...CHARACTER_EMOJIS];
 
@@ -1928,7 +1947,7 @@ function MyCharacters({ session, characters, onChanged, setToast }) {
 
         {editing === null ? (
           full
-            ? <p style={{ fontSize:13, color:T.muted, lineHeight:1.6 }}>You can have up to {MAX_CUSTOM_CHARACTERS} characters. Archive one to make room for another.</p>
+            ? <p style={{ fontSize:13, color:T.muted, lineHeight:1.6 }}>You can have up to {MAX_CUSTOM_CHARACTERS} characters. Archive one to make room for another{archived.length > 0 && ", or to bring one back"}.</p>
             : <Btn onClick={openNew}>+ Create a character</Btn>
         ) : (
           <div style={{ display:"flex", flexDirection:"column", gap:16 }}>
@@ -1952,6 +1971,21 @@ function MyCharacters({ session, characters, onChanged, setToast }) {
               <Btn onClick={save} disabled={!name || !!nameReason} loading={saving}>✦ {editing === "new" ? "Create" : "Save"}</Btn>
               <Btn variant="outline" onClick={() => setEditing(null)}>Cancel</Btn>
             </div>
+          </div>
+        )}
+
+        {editing === null && archived.length > 0 && (
+          <div style={{ marginTop:18, paddingTop:14, borderTop:"1px solid rgba(201,147,58,0.15)" }}>
+            <button aria-expanded={showArchived} onClick={() => setShowArchived(o => !o)} style={{ background:"none", border:"none", cursor:"pointer", padding:"6px 0", fontSize:13, fontWeight:500, color:T.muted, fontFamily:"'DM Sans',sans-serif" }}>
+              {showArchived ? "▾" : "▸"} Archived characters ({archived.length})
+            </button>
+            {showArchived && archived.map(char => (
+              <div key={char.id} style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap", paddingTop:12 }}>
+                <EmojiBadge emoji={char.emoji} size={36}/>
+                <div style={{ flex:1, minWidth:110, fontSize:14, color:T.body, overflowWrap:"anywhere" }}>{char.name}</div>
+                {!full && <Btn variant="outline" small disabled={saving} loading={bringingBack === char.id} onClick={() => bringBack(char)}>Bring back</Btn>}
+              </div>
+            ))}
           </div>
         )}
       </Card>
