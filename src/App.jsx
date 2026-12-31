@@ -2294,12 +2294,12 @@ const PLANS = [
     priceMonthly:"$4.99", periodMonthly:"/mo",
     priceAnnual:"$44.99", periodAnnual:"/yr",    savingsAnnual:"25%",
     badge:"Best Value",
-    features:["All 3 core characters","Schedule messages ahead","Oh-Crap!! Buttons","Message history","Multiple children"], cta:"Choose Standard" },
+    features:["All 3 core characters","Schedule messages ahead","Oh-Crap!! Buttons","Message history","Multiple children","10 saved scripts"], cta:"Choose Standard" },
   { id:"premium",  tier:"Premium",
     priceMonthly:"$9.99", periodMonthly:"/mo",
     priceAnnual:"$74.99", periodAnnual:"/yr",    savingsAnnual:"37%",
     badge:null,
-    features:["Everything in Standard","Create your own character","Priority support"], cta:"Choose Premium" },
+    features:["Everything in Standard","Create your own character","Unlimited saved scripts","Priority support"], cta:"Choose Premium" },
 ];
 
 const BADGE_DATA = [
