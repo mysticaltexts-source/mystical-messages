@@ -1754,17 +1754,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
                   <div style={{ fontSize:12, color:T.muted }}>To: {selectedChild?.name ? `${selectedChild.name}'s` : "your"} parent phone (you)</div>
                 </div>
               </div>
-              <div style={{ marginBottom:14 }}>
-                <div style={{ fontSize:12, color:T.muted, marginBottom:8, fontWeight:500 }}>Quick templates:</div>
-                <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                  {getTemplates(activeChar.slug).map((t,i) => (
-                    <button key={i} onClick={() => setMsgText(fillChild(t, selectedChild?.name))} style={{
-                      fontSize:12, padding:"6px 12px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)",
-                      background:T.parchment, color:T.body, cursor:"pointer",
-                    }}>{fillChild(t, selectedChild?.name).slice(0,40)}…</button>
-                  ))}
-                </div>
-              </div>
+              <TemplateChips plan={plan} slug={activeChar.slug} childName={selectedChild?.name} onPick={setMsgText} onUpgrade={onGoToBilling}/>
               <ScriptChips plan={plan} scripts={scripts} charId={activeChar.id} childName={selectedChild?.name} onPick={setMsgText} onUpgrade={onGoToBilling}/>
               <textarea value={msgText} onChange={e => setMsgText(e.target.value)}
                 placeholder={`Write your message as ${activeChar.name}…`} rows={4}
@@ -3338,14 +3328,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 <div style={{ fontSize:13, color:"rgba(244,238,226,0.55)" }}>To: your phone</div>
               </div>
             </div>
-            <div style={{ marginBottom:14 }}>
-              <div style={{ fontSize:12, color:"rgba(244,238,226,0.6)", fontWeight:500, marginBottom:8 }}>Quick templates:</div>
-              <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                {getTemplates(selectedChar.slug).map((t,i) => (
-                  <button key={i} onClick={() => setMsgText(fillChild(t, selectedChild?.name))} style={{ fontSize:12, padding:"6px 12px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)", background:T.parchment, color:T.body, cursor:"pointer" }}>{fillChild(t, selectedChild?.name).slice(0,38)}…</button>
-                ))}
-              </div>
-            </div>
+            <TemplateChips dark plan={plan} slug={selectedChar.slug} childName={selectedChild?.name} onPick={setMsgText} onUpgrade={onGoToBilling}/>
             <ScriptChips dark plan={plan} scripts={scripts} charId={selectedChar.id} childName={selectedChild?.name} onPick={setMsgText} onUpgrade={onGoToBilling}/>
             <textarea value={msgText} onChange={e => setMsgText(e.target.value)} placeholder={`Write your message as ${selectedChar.name}…`} rows={5}
               style={{ width:"100%", padding:14, borderRadius:12, border:"1.5px solid rgba(201,147,58,0.2)", fontSize:14, color:T.ink, background:T.warmWhite, resize:"vertical", fontFamily:"'Lora',serif", lineHeight:1.65, outline:"none" }}/>
@@ -3516,14 +3499,80 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
 /* ══════════════════════════════════════
    TEMPLATES
 ══════════════════════════════════════ */
-function getTemplates(slug) {
-  const t = {
-    santa:        ["Ho ho ho, {child}! 🎅 Your name is glowing on the nice list this year. See you Christmas Eve! 🎄","A little elf told me you have been extra helpful lately, {child}. That goes straight to the top of my list! ⭐","I received your letter, {child}! The elves are already working on it. Keep being wonderful! 🎁"],
-    tooth_fairy:  ["Hello {child}! 🧚‍♀️ Word reached me that a very brave child lost a tooth tonight. I am on my way — expect some sparkle by morning! 💫","Oh my, {child} — what a beautiful tooth! I will add it to my collection. A little something will be waiting for you. ✨","{child}, I heard about your tooth! It was one of the finest I have collected all week. Sleep tight! 🌙"],
-    easter_bunny: ["Hippity hoppity, {child}! 🐰 I am already planning something special for Easter. Keep your eyes peeled! 🥚","Psst, {child} — I hid something extra special in a spot only you would think to look. Happy hunting! 🌸","{child}, the meadow grapevine tells me you have been very kind lately. That means extra treats this year! 🌷"],
-    mms_network:  ["A message of magic is on its way to you, {child}. Believe in the wonder around you. ✨","Hello {child}! I have been watching, and I am so proud of the person you are becoming. 🌟"],
-  };
-  return t[slug] || t.mms_network;
+// `plan` is the lowest plan that gets a template. Basic: 3 each for Santa and the Tooth
+// Fairy (6). Standard and the trial: 20. Premium: all 34. The $0.99 message gets Basic's.
+const TEMPLATES = {
+  santa: [
+    { plan:"basic", title:"Nice list", body:"Ho ho ho, {child}! 🎅 Your name is glowing on the nice list this year. See you Christmas Eve! 🎄" },
+    { plan:"basic", title:"Elf report", body:"A little elf told me you have been extra helpful lately, {child}. That goes straight to the top of my list! ⭐" },
+    { plan:"basic", title:"Letter received", body:"I received your letter, {child}! The elves are already working on it. Keep being wonderful! 🎁" },
+    { plan:"standard", title:"Christmas Eve", body:"Ho ho ho, {child}! 🎅 The sleigh is packed and the reindeer are ready. Now I just need you fast asleep. See you soon! 🎄" },
+    { plan:"standard", title:"Christmas morning", body:"Merry Christmas, {child}! 🎄 Your home was so full of love last night, I almost stayed for breakfast! 🎅" },
+    { plan:"standard", title:"Thanks for the snack", body:"Thank you for the snack, {child}! 🍪 It was just what I needed on a busy night. The reindeer say thank you too! 🦌" },
+    { plan:"standard", title:"Bedtime", body:"The North Pole is getting quiet, {child}. 🌙 The elves are brushing their teeth and climbing into bed. Your turn! Sweet dreams! 🎅" },
+    { plan:"standard", title:"Kindness", body:"My elves saw you being kind, {child}! 🌟 Kindness is my favorite kind of magic. Keep sharing it! 🎅" },
+    { plan:"premium", title:"Birthday", body:"Ho ho ho! Happy birthday, {child}! 🎂 The elves are singing to you, and one of them is very loud. Have a magical day! 🎅" },
+    { plan:"premium", title:"Hard day", body:"Everyone has a hard day sometimes, {child}. 💛 Even my elves! Tomorrow is a brand new start, and I believe in you. 🎅" },
+    { plan:"premium", title:"Be brave", body:"Rudolph was nervous before his first big flight, {child}. 🦌 He took a deep breath and did it anyway. You can do brave things too! ⭐" },
+    { plan:"premium", title:"Summer hello", body:"Ho ho ho, {child}! ☀️ The reindeer are on vacation and I am practicing my cannonball. Have a wonderful summer! 🎅" },
+  ],
+  tooth_fairy: [
+    { plan:"basic", title:"Lost a tooth", body:"Hello {child}! 🧚‍♀️ Word reached me that a very brave child lost a tooth tonight. I am on my way — expect some sparkle by morning! 💫" },
+    { plan:"basic", title:"Beautiful tooth", body:"Oh my, {child} — what a beautiful tooth! I will add it to my collection. A little something will be waiting for you. ✨" },
+    { plan:"basic", title:"Finest tooth", body:"{child}, I heard about your tooth! It was one of the finest I have collected all week. Sleep tight! 🌙" },
+    { plan:"standard", title:"First tooth", body:"Your very first lost tooth, {child}! 🦷 I have waited years for this one. It is getting a special place in my castle. ✨" },
+    { plan:"standard", title:"Wiggly tooth", body:"I hear there is a wiggly tooth at your house, {child}! 🦷 No rush. It will come out when it is ready, and so will I! 🧚‍♀️" },
+    { plan:"standard", title:"Morning after", body:"Good morning, {child}! ☀️ I came by last night and you were sleeping so peacefully. Did you look under your pillow? 🧚‍♀️" },
+    { plan:"standard", title:"Brush your teeth", body:"Quick fairy reminder, {child}! 🪥 Brush the tops, the backs and the ones way in the corners. Clean teeth sparkle the most! ✨" },
+    { plan:"premium", title:"Can't find the tooth", body:"Lost your lost tooth, {child}! 🔍 Do not worry, it happens more than you think. Leave me a little note under your pillow instead. 💌" },
+    { plan:"premium", title:"Running late", body:"I am so sorry, {child}! 🧚‍♀️ So many teeth last night, and my wings got tired. You are first on my list tonight. 💫" },
+    { plan:"premium", title:"Dentist visit", body:"I heard you are visiting the dentist, {child}! 🦷 Dentists are good friends of mine. Open wide and show off that smile! ✨" },
+    { plan:"premium", title:"Sleeping away from home", body:"Not in your own bed tonight, {child}! 🗺️ That is okay. My fairy map always knows which pillow is yours. Sleep tight! 🌙" },
+    { plan:"premium", title:"New tooth", body:"Look at that, {child}! ✨ A brand new grown-up tooth is coming in. This one is yours to keep, so take good care of it! 🧚‍♀️" },
+  ],
+  easter_bunny: [
+    { plan:"basic", title:"Planning Easter", body:"Hippity hoppity, {child}! 🐰 I am already planning something special for Easter. Keep your eyes peeled! 🥚" },
+    { plan:"basic", title:"Something hidden", body:"Psst, {child} — I hid something extra special in a spot only you would think to look. Happy hunting! 🌸" },
+    { plan:"basic", title:"Kindness", body:"{child}, the meadow grapevine tells me you have been very kind lately. That means extra treats this year! 🌷" },
+    { plan:"standard", title:"Night before Easter", body:"The baskets are packed, {child}! 🧺 I have a lot of hopping to do tonight. Close your eyes and I will be there before sunrise. 🐰" },
+    { plan:"standard", title:"Easter morning", body:"Happy Easter, {child}! 🐣 I hopped through while you were sleeping. Look high, look low, and check behind something green! 🥚" },
+    { plan:"premium", title:"Thanks for the carrots", body:"Thank you for the carrots, {child}! 🥕 Crunchy, sweet and just what a tired bunny needed. You are very thoughtful! 🐰" },
+    { plan:"premium", title:"Coloring eggs", body:"I hear you are coloring eggs, {child}! 🎨 Make one as silly as you can. Silly eggs are my favorite. 🥚" },
+    { plan:"premium", title:"Rainy Easter", body:"A little rain can't stop this bunny, {child}! ☔ I found some very dry hiding spots inside. Happy hunting! 🐰" },
+    { plan:"premium", title:"Hello spring", body:"Spring is here, {child}! 🌷 The flowers are waking up and so am I. Go outside and see what is blooming today! 🐰" },
+    { plan:"premium", title:"After Easter", body:"What a wonderful Easter, {child}! 🌸 My paws are tired and my heart is full. I am off for a long nap. See you next spring! 🐰" },
+  ],
+  // Also used for a person's own characters, which are Premium already.
+  mms_network: [
+    { plan:"basic", title:"Magic on its way", body:"A message of magic is on its way to you, {child}. Believe in the wonder around you. ✨" },
+    { plan:"basic", title:"Proud of you", body:"Hello {child}! I have been watching, and I am so proud of the person you are becoming. 🌟" },
+  ],
+};
+
+// The "Quick templates" buttons on the dashboard composer and the schedule screen
+// (`dark` = on the night-sky background), plus one line if a higher plan has more.
+function TemplateChips({ plan, slug, childName, onPick, onUpgrade, dark=false }) {
+  const all = TEMPLATES[slug] || TEMPLATES.mms_network;
+  const rank = Math.max(PLAN_RANK[plan] || 0, PLAN_RANK.basic);
+  const locked = all.filter(t => PLAN_RANK[t.plan] > rank);
+  return (
+    <div style={{ marginBottom:14 }}>
+      <div style={{ fontSize:12, color: dark ? "rgba(244,238,226,0.6)" : T.muted, marginBottom:8, fontWeight:500 }}>Quick templates:</div>
+      <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+        {all.filter(t => !locked.includes(t)).map(t => (
+          <button key={t.title} onClick={() => onPick(fillChild(t.body, childName))} style={{
+            fontSize:12, padding:"6px 12px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)",
+            background:T.parchment, color:T.body, cursor:"pointer",
+          }}>{t.title}</button>
+        ))}
+      </div>
+      {locked.length > 0 && (
+        <button onClick={onUpgrade} style={{ background:"none", border:"none", padding:"8px 0 0", cursor:"pointer", fontSize:12, color: dark ? T.goldLight : T.muted, textDecoration:"underline" }}>
+          🔒 More templates come with {locked.some(t => t.plan === "standard") ? "Standard" : "Premium"}
+        </button>
+      )}
+    </div>
+  );
 }
 
 function getOhCrapTemplate(btnId, childName) {
