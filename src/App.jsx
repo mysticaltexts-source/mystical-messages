@@ -2040,6 +2040,7 @@ function MyScripts({ plan, scripts, onChanged, setToast, onUpgrade }) {
   }
 
   const shown = showAll ? scripts : scripts.slice(0, SCRIPTS_SHOWN);
+  const hasFooter = scripts.length > SCRIPTS_SHOWN || scripts.length >= limit; // something sits below the last script
 
   return (
     <>
@@ -2056,7 +2057,7 @@ function MyScripts({ plan, scripts, onChanged, setToast, onUpgrade }) {
         )}
 
         {shown.map((s, i) => (
-          <div key={s.id} style={{ paddingBottom:14, marginBottom:14, borderBottom: i < shown.length - 1 ? "1px solid rgba(201,147,58,0.15)" : "none" }}>
+          <div key={s.id} style={i < shown.length - 1 ? { paddingBottom:14, marginBottom:14, borderBottom:"1px solid rgba(201,147,58,0.15)" } : { marginBottom: hasFooter ? 14 : 0 }}>
             {editing === s.id ? (
               <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
                 <Input label="Title" value={form.title} onChange={v => setForm(f => ({ ...f, title:v.slice(0, SCRIPT_TITLE_MAX) }))} hint={`${form.title.length}/${SCRIPT_TITLE_MAX}`}/>
