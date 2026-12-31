@@ -9,7 +9,7 @@ to enforce and deliver them, then restore them on /pricing.
 | Monthly | $1.99 | $4.99 | $9.99 |
 | Yearly | $19.99 | $44.99 | $74.99 |
 | Characters | Santa, Tooth Fairy | Santa, Tooth Fairy, Easter Bunny | All three, plus your own |
-| Templates | 15 | 30+ | 30+ |
+| Templates | 6 | 20 | 34 |
 | Scheduling | Basic | Advanced | Advanced |
 | Child profiles | 1 | Multiple | Multiple |
 | Oh-Crap!! Buttons | No | Yes | Yes |
@@ -27,7 +27,6 @@ Free trial: everything in Standard for 14 days.
 
 ## To define before building
 - What "Advanced scheduling" does that "Basic scheduling" does not.
-- How the 15 and 30+ template counts are split (the app has 3 per character today).
 
 ## Restore when built
 - public/pricing/index.html (plan cards and comparison table)
