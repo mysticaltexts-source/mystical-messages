@@ -97,6 +97,8 @@ Edge Functions handle SMS delivery (`send-message`) and Stripe checkout (`create
 
 **Custom characters (Premium):** a `characters` row with a `parent_id` was built by that account (`parent_id` null = built-in). Database rules (`supabase/migrations/20261211000000_custom_characters.sql`, run by hand) allow only Premium accounts to add or edit their own, cap them at 5 active, and force `slug = 'custom'` and no sender number. Both send functions check the owner, send from the `mms_network` number and start the text with "{emoji} {Name} here! ". That introduction is also built by `characterIntro()` in `App.jsx` — keep all three the same. Characters are archived (`is_active = false`), never deleted.
 
+**Saved scripts (Standard and Premium):** the `saved_scripts` table (`supabase/migrations/20261231000000_saved_scripts.sql`, run by hand) holds messages a person can reuse. A database trigger refuses new ones on free/basic and past 10 on Standard or a trial; Premium has no limit. Editing and deleting are always allowed. Bodies store `{child}` instead of the child's name (`unfillChild()` when saving, `fillChild()` when using). The limits are repeated in `scriptLimit()` in `App.jsx` — keep both the same.
+
 **Trial reminders:** the day-12 trial reminder email is sent by the `send-trial-reminders` Edge Function, triggered daily at 15:00 UTC by the `pg_cron` job `send-trial-reminders` (setup: `supabase/trial_reminders_cron.sql`, run by hand) and authenticated with `CRON_SECRET` or `SCHEDULER_SECRET`. Do not rely on GitHub scheduled workflows for anything time-critical: GitHub turns them off after 60 days without commits.
 
 ### Plan system
