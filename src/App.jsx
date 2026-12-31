@@ -210,6 +210,20 @@ function localDateStr(d = new Date()) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/* Easter Sunday for a year, as YYYY-MM-DD (it moves, so it has to be worked out). */
+function easterDate(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100;
+  const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+  return localDateStr(new Date(y, Math.floor(n / 31) - 1, (n % 31) + 1));
+}
+// The next time a yearly occasion comes around: this year's, or next year's once it has passed.
+function nextOccasion(dateFor, time) {
+  const y = new Date().getFullYear();
+  return new Date(`${dateFor(y)}T${time}`) > new Date() ? dateFor(y) : dateFor(y + 1);
+}
+
 /* Fills {child} in a quick template. With no child name, the name is dropped
    cleanly ("Ho ho ho! ...") instead of inserting the word "there". */
 function fillChild(t, name) {
@@ -3155,6 +3169,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   const [upcoming, setUpcoming]   = useState([]);
   const [unsent, setUnsent]       = useState([]);     // refused because of the plan, kept so nothing is lost
   const [replacing, setReplacing] = useState(null);   // id of the unsent message being given a new time
+  const [editing, setEditing]     = useState(null);   // the scheduled message being changed
   const [toast, setToast]         = useState(null);
   const [saving, setSaving]       = useState(false);
   const [deleteId, setDeleteId]   = useState(null);
@@ -3201,8 +3216,42 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   function pickNewTime(msg, char) {
     setSelectedChar(char); setMsgText(msg.body);
     setSelectedChild(children.find(c => c.id === msg.child_id) || null);
-    setSchedDate(""); setReplacing(msg.id); setStep(3);
+    setSchedDate(""); setReplacing(msg.id); setEditing(null); setStep(3);
     window.scrollTo({ top:0, behavior:"smooth" });
+  }
+
+  // Opens a message that is still waiting, with its words, date and time filled in.
+  function startEdit(msg, char) {
+    const due = new Date(msg.scheduled_for);
+    setSelectedChar(char); setMsgText(msg.body);
+    setSelectedChild(children.find(c => c.id === msg.child_id) || null);
+    setSchedDate(localDateStr(due)); setSchedTime(due.toTimeString().slice(0, 5));
+    setReplacing(null); setEditing(msg); setStep(2);
+    window.scrollTo({ top:0, behavior:"smooth" });
+  }
+
+  function stopEdit() {
+    setEditing(null); setStep(1); setSelectedChar(null); setMsgText("");
+    setSchedDate(""); setSchedTime("08:00"); setSelectedChild(children[0] || null);
+  }
+
+  // Changes the same row, and only while it is still "scheduled". The scheduler flips a
+  // row to "sending" as it picks it up, so an edit can never touch one on its way out.
+  async function saveEdit(scheduledFor) {
+    const { data, error } = await supabase.from("messages")
+      .update({ body: msgText, scheduled_for: scheduledFor })
+      .eq("id", editing.id).eq("status", "scheduled").select("id");
+    if (error) throw error;
+    if (!data?.length) {
+      const { data: now } = await supabase.from("messages").select("status").eq("id", editing.id).maybeSingle();
+      if (now?.status === "scheduled") throw new Error("your change wasn't saved. Please try again.");
+      setToast("Too late to change: already sent.");
+    } else {
+      logEvent(session.user.id, "scheduled_message_edited", { character_id: editing.character_id });
+      setToast("📅 Changes saved!");
+    }
+    stopEdit();
+    loadData();
   }
 
   async function scheduleMessage() {
@@ -3213,14 +3262,17 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
     }
     if (TEST_MODE) {
       setToast(`[TEST] 📅 Message scheduling simulated — no SMS will be sent`);
-      setStep(1); setSelectedChar(null); setMsgText(""); setSchedDate("");
+      setStep(1); setSelectedChar(null); setMsgText(""); setSchedDate(""); setEditing(null);
       return;
     }
     const flagReason = screenMessage(msgText);
     if (flagReason) { setToast(`Blocked: ${flagReason}.`); return; }
+    // A past time would text straight away, or be marked as missed.
+    if (new Date(`${schedDate}T${schedTime}`) <= new Date()) { setStep(3); setToast("Please pick a time that's still ahead."); return; }
     setSaving(true);
     try {
       const scheduledFor = new Date(`${schedDate}T${schedTime}`).toISOString();
+      if (editing) { await saveEdit(scheduledFor); return; }
       // Scheduled rows are sent by the send-scheduled-messages Edge Function
       // (pg_cron, every minute). It re-checks the plan, content filter and
       // expired-trial block at send time, since a trial can expire in between.
@@ -3250,6 +3302,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   async function cancelScheduled(id) {
     await supabase.from("messages").delete().eq("id",id);
     setDeleteId(null);
+    if (editing?.id === id) stopEdit();
     setToast(unsent.some(m => m.id === id) ? "Message deleted." : "Scheduled message cancelled.");
     loadData();
   }
@@ -3268,7 +3321,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
       <div style={{ position:"relative", zIndex:1, maxWidth:680, margin:"0 auto", padding:"40px 24px 80px" }}>
         <div className="fade-up" style={{ marginBottom:32 }}>
           <SectionLabel light>Plan ahead</SectionLabel>
-          <DisplayTitle light style={{ fontFamily:"'Cinzel Decorative','Playfair Display', serif", fontSize:"clamp(24px,4.4vw,32px)" }}>Schedule a Message</DisplayTitle>
+          <DisplayTitle light style={{ fontFamily:"'Cinzel Decorative','Playfair Display', serif", fontSize:"clamp(24px,4.4vw,32px)" }}>{editing ? "Edit Your Message" : "Schedule a Message"}</DisplayTitle>
         </div>
 
         {getEffectivePlan(profile) === "free" && (
@@ -3339,10 +3392,23 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               </div>
             )}
             <SaveScript dark session={session} plan={plan} scripts={scripts} text={msgText} charId={selectedChar.id} childName={selectedChild?.name} onSaved={reloadScripts} setToast={setToast} onUpgrade={onGoToBilling}/>
+            {editing ? (
+              <>
+                <div style={{ fontSize:13, color:"rgba(244,238,226,0.75)", marginTop:16 }}>
+                  📅 Sends {new Date(`${schedDate}T12:00:00`).toLocaleDateString()} at {clockTime(new Date(`${schedDate}T${schedTime || "00:00"}`))}
+                </div>
+                <div style={{ display:"flex", flexWrap:"wrap", gap:10, marginTop:12 }}>
+                  <Btn onClick={scheduleMessage} disabled={!msgText.trim() || !schedDate || !schedTime} loading={saving}>✦ Save changes</Btn>
+                  <Btn variant="outline" onClick={() => setStep(3)} disabled={!msgText.trim()}>Change date or time →</Btn>
+                  <Btn variant="outline" onClick={stopEdit}>Cancel</Btn>
+                </div>
+              </>
+            ) : (
             <div style={{ display:"flex", gap:10, marginTop:16 }}>
               <Btn onClick={() => setStep(3)} disabled={!msgText.trim()}>Next: Set delivery time →</Btn>
               <Btn variant="outline" onClick={() => setStep(1)}>← Back</Btn>
             </div>
+            )}
           </div>
         )}
 
@@ -3367,7 +3433,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               <div style={{ marginTop:16 }}>
                 <div style={{ fontSize:12, color:T.muted, fontWeight:500, marginBottom:8 }}>Quick occasions:</div>
                 <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                  {[{ label:"🎄 Christmas Eve", date:"2026-12-24", time:"20:00" },{ label:"🥚 Easter", date:"2027-04-04", time:"07:30" },{ label:"🌙 Tonight", date:localDateStr(), time:"20:00" },].map(s => (
+                  {[{ label:"🎄 Christmas Eve", date:nextOccasion(y => `${y}-12-24`, "20:00"), time:"20:00" },{ label:"🥚 Easter", date:nextOccasion(easterDate, "07:30"), time:"07:30" },{ label:"🌙 Tonight", date:localDateStr(), time:"20:00" },].map(s => (
                     <button key={s.label} onClick={() => { setSchedDate(s.date); setSchedTime(s.time); }} style={{ fontSize:12, padding:"6px 13px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)", background:T.parchment, color:T.body, cursor:"pointer" }}>{s.label}</button>
                   ))}
                 </div>
@@ -3387,7 +3453,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 text={`Your free trial ends before then. You can still schedule this, but it will only send if you have a plan that includes ${selectedChar.name}.`}/>
             )}
             <div style={{ display:"flex", gap:10 }}>
-              <Btn onClick={scheduleMessage} disabled={!schedDate} loading={saving}>✦ Schedule Message</Btn>
+              <Btn onClick={scheduleMessage} disabled={!schedDate || !schedTime} loading={saving}>✦ {editing ? "Save changes" : "Schedule Message"}</Btn>
               <Btn variant="outline" onClick={() => setStep(2)}>← Back</Btn>
             </div>
           </div>
@@ -3403,6 +3469,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
               const due = new Date(msg.scheduled_for);
               const archived = isArchived(msg.characters);
               const warn = !canScheduleAt(profile, msg.characters, due);
+              const char = characters.find(c => c.id === msg.character_id); // missing if archived
               return (
               <div key={msg.id} style={{ background:T.warmWhite, border:"2px solid rgba(201,147,58,0.5)", boxShadow:"0 8px 24px rgba(0,0,0,0.3)", borderRadius:14, padding:"14px 16px", marginBottom:10, animation:`fadeUp 0.4s ${i*0.07}s ease both` }}>
                 <div style={{ display:"flex", alignItems:"center", gap:14 }}>
@@ -3420,6 +3487,9 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                   onMouseLeave={e => e.currentTarget.style.color=T.muted}
                 >✕</button>
                 </div>
+                {char && !isLocked(char) && (
+                  <Btn variant="outline" small onClick={() => startEdit(msg, char)} disabled={editing?.id === msg.id} style={{ marginTop:12 }}>{editing?.id === msg.id ? "Editing above" : "✏️ Edit"}</Btn>
+                )}
                 {archived && !isLocked(msg.characters) ? (
                   <ArchivedWarning char={msg.characters} full={customFull} loading={bringingBack === msg.character_id} style={{ marginTop:12 }}
                     onBringBack={() => bringBack(msg.character_id, msg.characters)}

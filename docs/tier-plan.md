@@ -26,7 +26,10 @@ Free trial: everything in Standard for 14 days.
 - $0.99 single message: one message from Santa, the Tooth Fairy or the Easter Bunny.
 
 ## To define before building
-- What "Advanced scheduling" does that "Basic scheduling" does not.
+- Advanced scheduling, agreed Dec 31, 2026, built one at a time in this order:
+  1. Edit a scheduled message: every plan.
+  2. Repeat every year (birthday, Christmas Eve): Standard and Premium.
+  3. Holiday countdown, a short series set up in one go: Premium.
 
 ## Restore when built
 - public/pricing/index.html (plan cards and comparison table)
