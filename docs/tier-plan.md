@@ -15,7 +15,7 @@ to enforce and deliver them, then restore them on /pricing.
 | Oh-Crap!! Buttons | No | Yes | Yes |
 | Message history | No | Yes | Yes |
 | Build your own character | No | No | Yes |
-| Unlimited saved message scripts | No | No | Yes |
+| Saved message scripts | No | 10 | Unlimited |
 | Priority support | No | No | Yes |
 
 Free trial: everything in Standard for 14 days.

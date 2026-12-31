@@ -102,6 +102,28 @@ async function loadCharacters(userId) {
   return [...rows.filter(c => !c.parent_id), ...rows.filter(c => c.parent_id)];
 }
 
+/* ─── SAVED SCRIPTS (Standard and Premium) ───
+   The database enforces the plan limit and both lengths; these match it. */
+const STANDARD_SCRIPT_LIMIT = 10;
+const SCRIPT_TITLE_MAX = 40;
+const SCRIPT_BODY_MAX = 320;
+// How many scripts a plan can hold. 0 means the feature is locked.
+function scriptLimit(plan) {
+  if (plan === "premium") return Infinity;
+  return ["standard", "trial"].includes(plan) ? STANDARD_SCRIPT_LIMIT : 0;
+}
+
+// This person's saved scripts (null until loaded) and a function to reload them.
+function useSavedScripts(userId) {
+  const [scripts, setScripts] = useState(null);
+  async function reload() {
+    const { data, error } = await supabase.from("saved_scripts").select("*, characters(name,emoji)").eq("parent_id", userId).order("created_at");
+    if (!error) setScripts(data || []);
+  }
+  useEffect(() => { reload(); }, [userId]);
+  return [scripts, reload];
+}
+
 /* ─── EFFECTIVE PLAN (trial-aware) ───
    A trial (the public 14-day one or a redeemed invite code) is stored on the
    profile as trial_ends_at + trial_plan, while profile.plan stays "free".
@@ -198,6 +220,13 @@ function fillChild(t, name) {
     .replace(/, \{child\}(?=[!.])/g, "")
     .replace(/ \{child\}(?=!)/g, "")
     .replace(/\{child\}/g, "");
+}
+
+/* The reverse of fillChild, for saving a script: "Hi Emma!" becomes "Hi {child}!",
+   so the script works for every child. Whole words only (Sam, but not Samantha). */
+function unfillChild(t, name) {
+  const word = name?.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return word ? t.replace(new RegExp(`(^|[^\\p{L}\\p{N}])${word}(?![\\p{L}\\p{N}])`, "gu"), "$1{child}") : t;
 }
 
 // "2:30 PM" (or 14:30 on phones set to 24-hour time).
@@ -1324,6 +1353,8 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
   const contactTipKey = `mm_contact_tip_done_${session.user.id}`;
   const [contactTipDone, setContactTipDone] = useState(() => localStorage.getItem(contactTipKey) === "true");
 
+  const [scripts, reloadScripts] = useSavedScripts(session.user.id);
+
   const plan = getEffectivePlan(profile);   // trial-aware: active trial counts as its plan level
   const credits = profile?.single_message_credits || 0;   // paid $0.99 single messages not used yet
   const canSend = plan !== "free" || credits > 0;          // false once a trial expires and no credit is left
@@ -1734,6 +1765,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
                   ))}
                 </div>
               </div>
+              <ScriptChips plan={plan} scripts={scripts} charId={activeChar.id} childName={selectedChild?.name} onPick={setMsgText} onUpgrade={onGoToBilling}/>
               <textarea value={msgText} onChange={e => setMsgText(e.target.value)}
                 placeholder={`Write your message as ${activeChar.name}…`} rows={4}
                 style={{ width:"100%", padding:14, borderRadius:10, border:"1.5px solid rgba(201,147,58,0.2)", fontSize:14, color:T.ink, background:T.parchment, resize:"vertical", fontFamily:"'Lora',serif", lineHeight:1.65, outline:"none" }}
@@ -1750,6 +1782,7 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
                   ⚠️ {screenMessage(msgText)} — please edit before sending.
                 </div>
               )}
+              <SaveScript key={activeChar.id} session={session} plan={plan} scripts={scripts} text={msgText} charId={activeChar.id} childName={selectedChild?.name} onSaved={reloadScripts} setToast={setToast} onUpgrade={onGoToBilling}/>
               <div style={{ display:"flex", flexWrap:"wrap", gap:10, marginTop:12, alignItems:"center" }}>
                 <Btn onClick={sendMessage} disabled={!msgText.trim() || !!screenMessage(msgText)} loading={sending}>✦ Send to My Phone</Btn>
                 <Btn variant="outline" small onClick={() => { setComposing(false); setActiveChar(null); }}>Cancel</Btn>
@@ -1791,6 +1824,15 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
           </div>
         )}
         </>)}
+
+        {/* Also shown on lower plans if scripts are left from before, so they can be edited or cleared. */}
+        {scripts && (scriptLimit(plan) > 0 || scripts.length > 0) && (
+          // No fade-up class here, for the same reason as Premium magic above.
+          <div style={{ marginBottom:36 }}>
+            <SectionLabel light>Saved for next time</SectionLabel>
+            <MyScripts plan={plan} scripts={scripts} onChanged={reloadScripts} setToast={setToast} onUpgrade={onGoToBilling}/>
+          </div>
+        )}
 
         <div className="fade-up-3">
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:14 }}>
@@ -1850,6 +1892,233 @@ function DashboardScreen({ session, profile, onGoToBilling, onGoToHistory, onGoT
 
       {toast && <Toast message={toast} onDone={() => setToast(null)}/>}
     </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   SAVED SCRIPTS
+   ScriptChips and SaveScript sit in the dashboard composer and the schedule
+   screen's message step (`dark` = on the night-sky background). MyScripts is the
+   dashboard list. The limit only blocks adding: scripts over it stay usable.
+══════════════════════════════════════ */
+function ScriptChips({ plan, scripts, charId, childName, onPick, onUpgrade, dark=false }) {
+  if (scriptLimit(plan) === 0) return (
+    <div style={{ marginBottom:14 }}>
+      <LockedFeature title="Saved scripts come with Standard" text="Save your favorite messages and use them again with one tap." onUpgrade={onUpgrade}/>
+    </div>
+  );
+  if (!scripts?.length) return null;
+  // Scripts usually sent by this character come first.
+  const sorted = [...scripts.filter(s => s.character_id === charId), ...scripts.filter(s => s.character_id !== charId)];
+  return (
+    <div style={{ marginBottom:14 }}>
+      <div style={{ fontSize:12, color: dark ? "rgba(244,238,226,0.6)" : T.muted, marginBottom:8, fontWeight:500 }}>My scripts:</div>
+      <div style={{ display:"flex", gap:8, flexWrap:"wrap", maxHeight:150, overflowY:"auto" }}>
+        {sorted.map(s => (
+          <button key={s.id} onClick={() => onPick(fillChild(s.body, childName))} style={{
+            fontSize:12, padding:"6px 12px", borderRadius:100, border:"1px solid rgba(201,147,58,0.25)",
+            background:T.parchment, color:T.body, cursor:"pointer", maxWidth:"100%", overflowWrap:"anywhere",
+          }}>{s.characters?.emoji || "📜"} {s.title}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// "7 of 10 saved". Nothing for Premium, which has no limit.
+function scriptCount(count, limit) {
+  if (limit === Infinity || limit === 0) return "";
+  return count > limit ? `${count} saved` : `${count} of ${limit} saved`;
+}
+
+// Why a new script can't be added right now.
+function ScriptLimitNote({ count, limit, onUpgrade, dark=false }) {
+  return (
+    <div style={{ fontSize:13, color: dark ? "rgba(244,238,226,0.75)" : T.muted, lineHeight:1.6 }}>
+      {count > limit
+        ? `You have ${count} saved scripts and Standard holds ${limit}. You can keep using all of them. To save a new one, delete ${count - limit + 1} first, or upgrade to Premium for unlimited.`
+        : `You have ${count} of ${limit} scripts saved. Delete one on your dashboard to make room, or upgrade to Premium for unlimited.`}
+      <div style={{ marginTop:8 }}><Btn variant="outline" small onClick={onUpgrade}>✦ See Premium</Btn></div>
+    </div>
+  );
+}
+
+function SaveScript({ session, plan, scripts, text, charId, childName, onSaved, setToast, onUpgrade, dark=false }) {
+  const [open, setOpen]     = useState(false);
+  const [title, setTitle]   = useState("");
+  const [error, setError]   = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const limit = scriptLimit(plan);
+  if (limit === 0 || !scripts) return null;   // locked (ScriptChips shows the card) or still loading
+  if (scripts.length >= limit) return <div style={{ marginTop:12 }}><ScriptLimitNote count={scripts.length} limit={limit} onUpgrade={onUpgrade} dark={dark}/></div>;
+
+  const body = unfillChild(text.trim(), childName);
+  const tooLong = body.length > SCRIPT_BODY_MAX;
+
+  function openForm() {
+    const reason = screenMessage(text);
+    if (reason) { setToast(`Blocked: ${reason}.`); return; }
+    setTitle(""); setError(null); setOpen(true);
+  }
+
+  async function save() {
+    const reason = screenMessage(text); // the message can change while this form is open
+    if (reason) { setError(`Blocked: ${reason}.`); return; }
+    setSaving(true); setError(null);
+    try {
+      const { error: failed } = await supabase.from("saved_scripts")
+        .insert({ parent_id:session.user.id, title:title.trim(), body, character_id:charId || null });
+      if (failed) throw failed;
+      setOpen(false);
+      setToast("📜 Script saved!");
+      await onSaved();
+    } catch (err) {
+      setError(err.message); // the database's own words, e.g. when the plan is full
+    } finally { setSaving(false); }
+  }
+
+  if (!open) return (
+    <div style={{ display:"flex", alignItems:"center", gap:10, flexWrap:"wrap", marginTop:12 }}>
+      <Btn variant="outline" small onClick={openForm} disabled={!text.trim()}>📜 Save as script</Btn>
+      <span style={{ fontSize:12, color: dark ? "rgba(244,238,226,0.6)" : T.muted }}>{scriptCount(scripts.length, limit)}</span>
+    </div>
+  );
+  return (
+    <div style={{ marginTop:12, padding:16, borderRadius:12, background:T.cream, border:"1px solid rgba(201,147,58,0.25)", display:"flex", flexDirection:"column", gap:12 }}>
+      <Input label="Give this script a short title" value={title} onChange={v => setTitle(v.slice(0, SCRIPT_TITLE_MAX))}
+        placeholder="e.g. Brave at the dentist" hint={`${title.length}/${SCRIPT_TITLE_MAX}`} error={error}/>
+      {body !== text.trim() && (
+        <div style={{ fontSize:12, color:T.muted, lineHeight:1.6 }}>"{childName.trim()}" will be saved as {"{child}"}, so the script fills in whichever child you pick.</div>
+      )}
+      {tooLong && (
+        <div style={{ fontSize:12, color:T.danger, lineHeight:1.6 }}>Scripts can be up to {SCRIPT_BODY_MAX} characters. This one is {body.length}.</div>
+      )}
+      <div style={{ display:"flex", gap:10 }}>
+        <Btn small onClick={save} disabled={!title.trim() || !text.trim() || tooLong} loading={saving}>Save script</Btn>
+        <Btn variant="outline" small onClick={() => setOpen(false)}>Cancel</Btn>
+      </div>
+    </div>
+  );
+}
+
+const SCRIPTS_SHOWN = 5; // the list starts with this many; the rest are behind "Show all"
+
+function MyScripts({ plan, scripts, onChanged, setToast, onUpgrade }) {
+  const [editing, setEditing]   = useState(null); // a script id
+  const [form, setForm]         = useState({ title:"", body:"" });
+  const [deleting, setDeleting] = useState(null); // the script being confirmed
+  const [error, setError]       = useState(null);
+  const [saving, setSaving]     = useState(false);
+  const [showAll, setShowAll]   = useState(false);
+
+  const limit = scriptLimit(plan);
+  const title = form.title.trim(), body = form.body.trim();
+  const bodyReason = screenMessage(body);
+
+  function openEdit(s) { setForm({ title:s.title, body:s.body }); setError(null); setEditing(s.id); }
+  function askDelete(s) { setError(null); setEditing(null); setDeleting(s); }
+
+  // Runs one database change. Zero changed rows means the script is already gone
+  // (for example, deleted on another phone).
+  async function run(request, doneMessage) {
+    setSaving(true); setError(null);
+    try {
+      const { data, error: failed } = await request;
+      if (failed) throw failed;
+      setToast(data?.length ? doneMessage : "That script was already deleted.");
+      setEditing(null); setDeleting(null);
+      await onChanged();
+    } catch (err) {
+      setError(err.message);
+    } finally { setSaving(false); }
+  }
+
+  function save() {
+    if (!title || !body || bodyReason) return;
+    run(supabase.from("saved_scripts").update({ title, body }).eq("id", editing).select("id"), "📜 Script updated!");
+  }
+
+  const shown = showAll ? scripts : scripts.slice(0, SCRIPTS_SHOWN);
+  const hasFooter = scripts.length > SCRIPTS_SHOWN || scripts.length >= limit; // something sits below the last script
+
+  return (
+    <>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:14 }}>
+        <h3 style={{ fontFamily:"'Playfair Display', serif", fontSize:19, fontWeight:700, color:T.warmWhite }}>My scripts</h3>
+        <span style={{ fontSize:12, color:"rgba(244,238,226,0.6)" }}>{scriptCount(scripts.length, limit)}</span>
+      </div>
+
+      <Card dark>
+        {scripts.length === 0 && (
+          <p style={{ fontSize:14, color:T.body, fontFamily:"'Lora',serif", lineHeight:1.7 }}>
+            Nothing saved yet. Pick a character, write a message you love, then tap "Save as script" to use it again any time.
+          </p>
+        )}
+
+        {shown.map((s, i) => (
+          <div key={s.id} style={i < shown.length - 1 ? { paddingBottom:14, marginBottom:14, borderBottom:"1px solid rgba(201,147,58,0.15)" } : { marginBottom: hasFooter ? 14 : 0 }}>
+            {editing === s.id ? (
+              <div style={{ display:"flex", flexDirection:"column", gap:12 }}>
+                <Input label="Title" value={form.title} onChange={v => setForm(f => ({ ...f, title:v.slice(0, SCRIPT_TITLE_MAX) }))} hint={`${form.title.length}/${SCRIPT_TITLE_MAX}`}/>
+                <div>
+                  <label style={{ fontSize:13, fontWeight:500, color:T.body, display:"block", marginBottom:6 }}>Message</label>
+                  <textarea value={form.body} onChange={e => setForm(f => ({ ...f, body:e.target.value.slice(0, SCRIPT_BODY_MAX) }))} rows={4}
+                    style={{ width:"100%", padding:14, borderRadius:10, border:"1.5px solid rgba(201,147,58,0.2)", fontSize:14, color:T.ink, background:T.parchment, resize:"vertical", fontFamily:"'Lora',serif", lineHeight:1.65, outline:"none" }}/>
+                  <div style={{ fontSize:12, color:T.muted, lineHeight:1.6 }}>{form.body.length}/{SCRIPT_BODY_MAX}. Type {"{child}"} where the child's name should go.</div>
+                </div>
+                {(bodyReason || error) && <div style={{ fontSize:13, color:T.danger, lineHeight:1.6 }}>⚠️ {bodyReason ? `${bodyReason}. Please edit before saving.` : error}</div>}
+                <div style={{ display:"flex", gap:10 }}>
+                  <Btn small onClick={save} disabled={!title || !body || !!bodyReason} loading={saving}>✦ Save</Btn>
+                  <Btn variant="outline" small onClick={() => setEditing(null)}>Cancel</Btn>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
+                <EmojiBadge emoji={s.characters?.emoji || "📜"} size={42}/>
+                <div style={{ flex:1, minWidth:140 }}>
+                  <div style={{ fontSize:14, fontWeight:600, color:T.ink, overflowWrap:"anywhere" }}>{s.title}</div>
+                  {s.characters && <div style={{ fontSize:12, color:T.muted, marginTop:2 }}>Usually sent by {s.characters.name}</div>}
+                  <div style={{ fontSize:13, color:T.muted, lineHeight:1.5, marginTop:3, overflowWrap:"anywhere" }}>{s.body.length > 80 ? `${s.body.slice(0, 80)}…` : s.body}</div>
+                </div>
+                <div style={{ display:"flex", gap:8 }}>
+                  <Btn variant="outline" small onClick={() => openEdit(s)}>Edit</Btn>
+                  <Btn variant="danger" small onClick={() => askDelete(s)}>Delete</Btn>
+                </div>
+              </div>
+            )}
+          </div>
+        ))}
+
+        {scripts.length > SCRIPTS_SHOWN && (
+          <button aria-expanded={showAll} onClick={() => setShowAll(o => !o)} style={{ background:"none", border:"none", cursor:"pointer", padding:"6px 0", marginBottom:8, fontSize:13, fontWeight:500, color:T.muted, fontFamily:"'DM Sans',sans-serif" }}>
+            {showAll ? "▾ Show fewer" : `▸ Show all (${scripts.length})`}
+          </button>
+        )}
+
+        {limit === 0 ? (
+          <div style={{ fontSize:13, color:T.muted, lineHeight:1.6 }}>
+            Saved scripts come with Standard. Yours are safe here, and you can still edit or delete them.
+            <div style={{ marginTop:8 }}><Btn variant="outline" small onClick={onUpgrade}>✦ See Standard</Btn></div>
+          </div>
+        ) : scripts.length >= limit && <ScriptLimitNote count={scripts.length} limit={limit} onUpgrade={onUpgrade}/>}
+      </Card>
+
+      {deleting && (
+        <div style={{ position:"fixed", inset:0, background:"rgba(13,27,42,0.7)", display:"flex", alignItems:"center", justifyContent:"center", zIndex:200, padding:24 }} onClick={() => setDeleting(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ background:T.warmWhite, borderRadius:20, padding:32, maxWidth:360, width:"100%", textAlign:"center", animation:"fadeUp 0.3s ease" }}>
+            <div style={{ fontSize:32, marginBottom:12 }}>📜</div>
+            <h3 style={{ fontFamily:"'Playfair Display',serif", fontSize:20, color:T.ink, marginBottom:10, overflowWrap:"anywhere" }}>Delete "{deleting.title}"?</h3>
+            <p style={{ fontSize:14, color:T.muted, lineHeight:1.7, marginBottom:22 }}>This can't be undone. Messages you already sent or scheduled with it won't change.</p>
+            {error && <p style={{ fontSize:13, color:T.danger, lineHeight:1.6, marginBottom:14 }}>⚠️ {error}</p>}
+            <div style={{ display:"flex", gap:10, justifyContent:"center" }}>
+              <Btn variant="danger" onClick={() => run(supabase.from("saved_scripts").delete().eq("id", deleting.id).select("id"), "Script deleted.")} loading={saving}>Yes, delete</Btn>
+              <Btn onClick={() => setDeleting(null)}>Keep it</Btn>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -2900,6 +3169,8 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
   const [saving, setSaving]       = useState(false);
   const [deleteId, setDeleteId]   = useState(null);
   const [bringingBack, setBringingBack] = useState(null); // id of the archived character being brought back
+  const [scripts, reloadScripts] = useSavedScripts(session.user.id);
+  const plan = getEffectivePlan(profile);
 
   useEffect(() => { loadData(); }, []);
 
@@ -3075,6 +3346,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 ))}
               </div>
             </div>
+            <ScriptChips dark plan={plan} scripts={scripts} charId={selectedChar.id} childName={selectedChild?.name} onPick={setMsgText} onUpgrade={onGoToBilling}/>
             <textarea value={msgText} onChange={e => setMsgText(e.target.value)} placeholder={`Write your message as ${selectedChar.name}…`} rows={5}
               style={{ width:"100%", padding:14, borderRadius:12, border:"1.5px solid rgba(201,147,58,0.2)", fontSize:14, color:T.ink, background:T.warmWhite, resize:"vertical", fontFamily:"'Lora',serif", lineHeight:1.65, outline:"none" }}/>
             <div style={{ fontSize:12, color:"rgba(244,238,226,0.55)", textAlign:"right", marginTop:5 }}>{characterIntro(selectedChar).length + msgText.length}/320</div>
@@ -3083,6 +3355,7 @@ function ScheduleScreen({ session, profile, onGoToBilling, onBack, menuItems }) 
                 Your message will start with: <strong style={{ color:T.warmWhite }}>{characterIntro(selectedChar)}</strong>
               </div>
             )}
+            <SaveScript dark session={session} plan={plan} scripts={scripts} text={msgText} charId={selectedChar.id} childName={selectedChild?.name} onSaved={reloadScripts} setToast={setToast} onUpgrade={onGoToBilling}/>
             <div style={{ display:"flex", gap:10, marginTop:16 }}>
               <Btn onClick={() => setStep(3)} disabled={!msgText.trim()}>Next: Set delivery time →</Btn>
               <Btn variant="outline" onClick={() => setStep(1)}>← Back</Btn>
